@@ -1,5 +1,6 @@
 """Tests for the KEBA API client."""
 
+import asyncio
 import json
 from unittest.mock import AsyncMock, MagicMock
 
@@ -183,6 +184,18 @@ async def test_perform_request_timeout() -> None:
     session.request = AsyncMock(side_effect=TimeoutError("slow"))
     with pytest.raises(TimeoutError):
         await client._perform_request("get", "https://wallbox.example")
+
+
+async def test_perform_request_enforces_timeout() -> None:
+    """Test the request timeout interrupts a slow request."""
+    client, session = make_client()
+
+    async def slow_request(**_kwargs: object) -> None:
+        await asyncio.sleep(1)
+
+    session.request = slow_request
+    with pytest.raises(TimeoutError):
+        await client._perform_request("get", "https://wallbox.example", timeout=0.01)
 
 
 async def test_perform_request_certificate_fallback() -> None:

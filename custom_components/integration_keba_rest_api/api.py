@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import socket
 import ssl
@@ -11,7 +12,6 @@ from typing import Any
 from urllib.parse import urlparse
 
 import aiohttp  # type: ignore[import]
-import async_timeout  # type: ignore[import]
 
 # Default request timeout in seconds
 _DEFAULT_REQUEST_TIMEOUT = 10
@@ -262,7 +262,7 @@ class KebaRestIntegrationApiClient:
         verification failures (equivalent to `curl --insecure`).
         """
         try:
-            async with async_timeout.timeout(timeout):
+            async with asyncio.timeout(timeout):
                 response = await self._session.request(
                     method=method,
                     url=url,
@@ -291,7 +291,7 @@ class KebaRestIntegrationApiClient:
 
             if is_cert_error:
                 try:
-                    async with async_timeout.timeout(timeout):
+                    async with asyncio.timeout(timeout):
                         response = await self._session.request(
                             method=method,
                             url=url,
