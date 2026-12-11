@@ -17,4 +17,4 @@ python3 docs/keba-rest-api/sync_openapi.py
 The synchronizer uses the existing snapshot only with `--offline`.
 It writes files atomically so a failed download cannot replace a valid snapshot.
 
-Current contract: OpenAPI `3.0.3`, API version `2.4.1`, `255` paths, `136` schemas.
+Current contract: OpenAPI `3.0.3`, API version `2.5.0`, `253` paths, `137` schemas.

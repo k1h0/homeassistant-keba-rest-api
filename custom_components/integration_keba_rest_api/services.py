@@ -69,7 +69,12 @@ def _resolve_device_target(
         raise HomeAssistantError(msg)
 
     target_entry: KebaRestIntegrationConfigEntry | None = None
-    for entry_id in device_entry.config_entries:
+    config_entry_ids = (
+        [device_entry.config_entry_id]
+        if device_entry.config_entry_id is not None
+        else list(device_entry.config_entries)
+    )
+    for entry_id in config_entry_ids:
         if entry_id in entries_by_id:
             target_entry = entries_by_id[entry_id]
             break
@@ -149,6 +154,6 @@ def async_register_wallbox_services(
             DOMAIN,
             service_name,
             handler,
-            schema=GLOBAL_SERVICE_SCHEMA,
+            schema=GLOBAL_SERVICE_SCHEMA,  # type: ignore[arg-type]
         )
         _LOGGER.debug("Registered service %s.%s", DOMAIN, service_name)

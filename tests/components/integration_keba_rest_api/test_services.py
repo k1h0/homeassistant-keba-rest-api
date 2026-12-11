@@ -1,0 +1,142 @@
+"""Tests for KEBA wallbox services."""
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.integration_keba_rest_api import async_setup
+from custom_components.integration_keba_rest_api.const import DOMAIN
+from custom_components.integration_keba_rest_api.services import (
+    _as_list,
+    _resolve_device_target,
+)
+
+
+def make_device(hass, mock_config_entry) -> str:
+    """Create a wallbox device linked to a config entry."""
+    mock_config_entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id,
+        identifiers={(DOMAIN, "123456")},
+        name="Wallbox 123456",
+    )
+    mock_config_entry.runtime_data = MagicMock()
+    mock_config_entry.runtime_data.coordinator = MagicMock()
+    mock_config_entry.runtime_data.client = MagicMock()
+    return device.id
+
+
+def test_as_list() -> None:
+    """Test service target list normalization."""
+    assert _as_list(None) == []
+    assert _as_list("123") == ["123"]
+    assert _as_list(["1", 2]) == ["1", "2"]
+
+
+async def test_resolve_device_target(hass, mock_config_entry) -> None:
+    """Test target resolution from a device registry entry."""
+    device_id = make_device(hass, mock_config_entry)
+    call = MagicMock()
+    call.data = {"device_id": device_id}
+    entry, serial = _resolve_device_target(hass, call)
+    assert entry is mock_config_entry
+    assert serial == "123456"
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ({}, "No wallbox selected"),
+        ({"target": {"device_id": []}}, "No wallbox selected"),
+        ({"device_id": "missing"}, "Selected wallbox device was not found"),
+    ],
+)
+async def test_resolve_device_errors(hass, data, message) -> None:
+    """Test target resolution error paths."""
+    call = MagicMock()
+    call.data = data
+    with pytest.raises(HomeAssistantError, match=message):
+        _resolve_device_target(hass, call)
+
+
+async def test_service_calls(hass, mock_config_entry, mock_api) -> None:
+    """Test registered services execute against the selected wallbox."""
+    await async_setup(hass, {})
+    device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
+
+    await hass.services.async_call(
+        DOMAIN,
+        "fetch_data",
+        {"device_id": device_id},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "start_charging",
+        {"device_id": device_id},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "stop_charging",
+        {"device_id": device_id},
+        blocking=True,
+    )
+    mock_api.async_set_wallbox_start_charging.assert_awaited_once_with("123456")
+    mock_api.async_set_wallbox_stop_charging.assert_awaited_once_with("123456")
+
+
+async def test_resolve_device_no_loaded_entry(hass) -> None:
+    """Test device resolution rejects devices without loaded entries."""
+    other_entry = MockConfigEntry(domain="other", data={})
+    other_entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=other_entry.entry_id,
+        identifiers={(DOMAIN, "123456")},
+        name="Wallbox",
+    )
+    call = MagicMock()
+    call.data = {"device_id": device.id}
+    with pytest.raises(HomeAssistantError, match="No loaded config entry"):
+        _resolve_device_target(hass, call)
+
+
+async def test_resolve_device_not_linked(hass, mock_config_entry) -> None:
+    """Test device resolution rejects devices outside loaded integration entries."""
+    mock_config_entry.add_to_hass(hass)
+    mock_config_entry.runtime_data = MagicMock()
+    other_entry = MockConfigEntry(domain=DOMAIN, data={})
+    other_entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=other_entry.entry_id,
+        identifiers={(DOMAIN, "123456")},
+        name="Wallbox",
+    )
+    call = MagicMock()
+    call.data = {"device_id": device.id}
+    with pytest.raises(HomeAssistantError, match="not linked"):
+        _resolve_device_target(hass, call)
+
+
+async def test_resolve_device_missing_serial(hass, mock_config_entry) -> None:
+    """Test device resolution rejects devices without wallbox identifiers."""
+    mock_config_entry.add_to_hass(hass)
+    mock_config_entry.runtime_data = MagicMock()
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id,
+        identifiers={("other", "123")},
+        name="Other device",
+    )
+    call = MagicMock()
+    call.data = {"device_id": device.id}
+    with pytest.raises(HomeAssistantError, match="serial number"):
+        _resolve_device_target(hass, call)

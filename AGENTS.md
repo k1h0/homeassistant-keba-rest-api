@@ -35,7 +35,25 @@ Use the committed snapshot when the live API is unavailable:
 python3 docs/keba-rest-api/sync_openapi.py --offline
 ```
 
-## Integration conventions
+## Home Assistant custom integration
+
+Target quality scale tier: Silver (includes Bronze).
+
+### Workflow
+1. Status is tracked in `custom_components/<domain>/quality_scale.yaml`.
+2. Before changing code, read the affected rules in `docs/quality-scale/<rule-id>.md(x)`. Do not rely on memory.
+3. Write or update tests with every change.
+4. Run `ruff check .`, `mypy custom_components` and
+   `pytest --cov=custom_components/<domain> --cov-report=term-missing`.
+5. Mark a rule `done` only if the code meets it and checks pass.
+   Use `exempt` only with a comment explaining why.
+
+### Constraints
+- Coverage above 95% for every module, not just in total.
+- Never weaken or skip tests to make them pass.
+
+
+### Integration conventions
 
 - Extend the existing client in `custom_components/integration_keba_rest_api/api.py`.
 - Reuse `_api_wrapper` for authentication, timeout, communication errors, and SSL fallback.
@@ -43,3 +61,4 @@ python3 docs/keba-rest-api/sync_openapi.py --offline
 - Preserve Home Assistant device targeting and coordinator refresh behavior for actions.
 - Verify units and scaling against the OpenAPI schema before adding sensors.
 - Handle non-JSON, CSV, binary, and 204 responses explicitly; do not assume every successful response is JSON.
+

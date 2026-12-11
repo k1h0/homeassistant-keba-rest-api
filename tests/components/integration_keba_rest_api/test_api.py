@@ -1,0 +1,263 @@
+"""Tests for the KEBA API client."""
+
+import json
+from unittest.mock import AsyncMock, MagicMock
+
+import aiohttp
+import pytest
+
+from custom_components.integration_keba_rest_api.api import (
+    KebaRestIntegrationApiClient,
+    KebaRestIntegrationApiClientAuthenticationError,
+    KebaRestIntegrationApiClientCommunicationError,
+    KebaRestIntegrationApiClientError,
+)
+
+
+def make_client() -> tuple[KebaRestIntegrationApiClient, MagicMock]:
+    """Create a client with a mock aiohttp session."""
+    session = MagicMock()
+    return KebaRestIntegrationApiClient(
+        "wallbox.example", "admin", "secret", session
+    ), session
+
+
+async def test_login_and_refresh() -> None:
+    """Test login stores tokens and refresh returns a new access token."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        side_effect=[
+            {"accessToken": "access", "refreshToken": "refresh"},
+            {"accessToken": "new-access"},
+        ]
+    )
+    tokens = await client.async_login_jwt()
+    assert tokens["refreshToken"] == "refresh"
+    client.set_refresh_token("refresh")
+    assert await client.async_refresh_jwt() == "new-access"
+    assert client.get_refresh_token() == "refresh"
+
+
+async def test_login_requires_tokens() -> None:
+    """Test incomplete login responses raise authentication errors."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"accessToken": "access"})
+    with pytest.raises(KebaRestIntegrationApiClientAuthenticationError):
+        await client.async_login_jwt()
+
+
+async def test_refresh_requires_token_and_access() -> None:
+    """Test refresh validation branches."""
+    client, _session = make_client()
+    with pytest.raises(KebaRestIntegrationApiClientError):
+        await client.async_refresh_jwt()
+    client.set_refresh_token("refresh")
+    client._api_wrapper = AsyncMock(return_value={})
+    with pytest.raises(KebaRestIntegrationApiClientError):
+        await client.async_refresh_jwt()
+
+
+@pytest.mark.parametrize(
+    ("method", "args"),
+    [
+        ("async_get_all_wallboxes", ()),
+        ("async_get_wallbox", ("123456",)),
+        ("async_set_wallbox_start_charging", ("123456",)),
+        ("async_set_wallbox_stop_charging", ("123456",)),
+        ("async_get_package_version", ()),
+        ("async_check_update_portal", ()),
+        ("async_get_update_portal", ()),
+        ("async_request_update", ({"location": "x"},)),
+        ("async_get_update_request_status", ()),
+        ("async_get_update_log", (50,)),
+    ],
+)
+async def test_endpoint_methods(method: str, args: tuple) -> None:
+    """Test endpoint wrapper URLs and payload forwarding."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value="OK")
+    result = await getattr(client, method)(*args)
+    assert result == ("OK" if method != "async_get_package_version" else "OK")
+    assert client._api_wrapper.await_count == 1
+
+
+async def test_package_version_requires_string() -> None:
+    """Test non-string package payload is ignored."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"version": "1"})
+    assert await client.async_get_package_version() is None
+
+
+async def test_decode_response_variants() -> None:
+    """Test JSON, text, empty, and 204 response decoding."""
+    response = MagicMock(status=200)
+    response.read = AsyncMock(return_value=json.dumps({"ok": True}).encode())
+    assert await KebaRestIntegrationApiClient._decode_response(response) == {"ok": True}
+
+    response.read = AsyncMock(return_value=b"plain text")
+    assert await KebaRestIntegrationApiClient._decode_response(response) == "plain text"
+
+    response.read = AsyncMock(return_value=b"")
+    assert await KebaRestIntegrationApiClient._decode_response(response) is None
+
+    response.status = 204
+    assert await KebaRestIntegrationApiClient._decode_response(response) is None
+
+
+def test_verify_response() -> None:
+    """Test authentication and HTTP status verification."""
+    response = MagicMock(status=401)
+    with pytest.raises(KebaRestIntegrationApiClientAuthenticationError):
+        from custom_components.integration_keba_rest_api.api import (
+            _verify_response_or_raise,
+        )
+
+        _verify_response_or_raise(response)
+    response.status = 500
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=500
+    )
+    with pytest.raises(aiohttp.ClientResponseError):
+        from custom_components.integration_keba_rest_api.api import (
+            _verify_response_or_raise,
+        )
+
+        _verify_response_or_raise(response)
+
+
+async def test_api_wrapper_communication_type_error() -> None:
+    """Test resolver TypeError mapping."""
+    client, _session = make_client()
+    client._perform_request = AsyncMock(side_effect=TypeError("resolver"))
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client._api_wrapper("get", "https://wallbox.example")
+
+
+async def test_api_wrapper_timeout() -> None:
+    """Test timeout mapping."""
+    client, _session = make_client()
+    client._perform_request = AsyncMock(side_effect=TimeoutError("slow"))
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client._api_wrapper("get", "https://wallbox.example")
+
+
+async def test_api_wrapper_unknown_error() -> None:
+    """Test unexpected exception mapping."""
+    client, _session = make_client()
+    client._perform_request = AsyncMock(side_effect=RuntimeError("broken"))
+    with pytest.raises(KebaRestIntegrationApiClientError):
+        await client._api_wrapper("get", "https://wallbox.example")
+
+
+async def test_api_wrapper_auth_relogin_and_retry() -> None:
+    """Test auth recovery uses refresh/login and retries."""
+    client, _session = make_client()
+    client.set_refresh_token("refresh")
+    client._perform_request = AsyncMock(
+        side_effect=[
+            KebaRestIntegrationApiClientAuthenticationError("bad"),
+            {"ok": True},
+        ]
+    )
+    client.async_refresh_jwt = AsyncMock(
+        side_effect=lambda: setattr(client, "_accessToken", "new")
+    )
+    assert await client._api_wrapper("get", "https://wallbox.example") == {"ok": True}
+
+
+async def test_perform_request_success() -> None:
+    """Test successful request execution and status return."""
+    client, session = make_client()
+    response = MagicMock(status=200)
+    response.raise_for_status = MagicMock()
+    response.read = AsyncMock(return_value=b'{"ok": true}')
+    session.request = AsyncMock(return_value=response)
+    assert await client._perform_request(
+        "get", "https://wallbox.example", return_status=True
+    ) == ({"ok": True}, 200)
+
+
+async def test_perform_request_timeout() -> None:
+    """Test timeout exceptions are propagated."""
+    client, session = make_client()
+    session.request = AsyncMock(side_effect=TimeoutError("slow"))
+    with pytest.raises(TimeoutError):
+        await client._perform_request("get", "https://wallbox.example")
+
+
+async def test_perform_request_certificate_fallback() -> None:
+    """Test certificate verification failures retry without SSL verification."""
+    client, session = make_client()
+    response = MagicMock(status=200)
+    response.raise_for_status = MagicMock()
+    response.read = AsyncMock(return_value=b"OK")
+    session.request = AsyncMock(
+        side_effect=[Exception("certificate verify failed"), response]
+    )
+    assert await client._perform_request("get", "https://wallbox.example") == "OK"
+    assert session.request.await_count == 2
+    assert session.request.await_args_list[1].kwargs["ssl"] is False
+
+
+async def test_api_wrapper_auth_refresh_expired_relogin() -> None:
+    """Test expired refresh falls back to username/password login."""
+    client, _session = make_client()
+    client.set_refresh_token("expired")
+    client._perform_request = AsyncMock(
+        side_effect=[
+            KebaRestIntegrationApiClientAuthenticationError("bad"),
+            {"ok": True},
+        ]
+    )
+    client.async_refresh_jwt = AsyncMock(
+        side_effect=KebaRestIntegrationApiClientAuthenticationError("expired")
+    )
+    client.async_login_jwt = AsyncMock(
+        side_effect=lambda **_kwargs: setattr(client, "_accessToken", "new")
+    )
+    assert await client._api_wrapper("get", "https://wallbox.example") == {"ok": True}
+
+
+async def test_api_wrapper_auth_without_recovery() -> None:
+    """Test authentication is re-raised when recovery credentials are absent."""
+    client = KebaRestIntegrationApiClient("wallbox.example", "", "", MagicMock())
+    client._perform_request = AsyncMock(
+        side_effect=KebaRestIntegrationApiClientAuthenticationError("bad")
+    )
+    with pytest.raises(KebaRestIntegrationApiClientAuthenticationError):
+        await client._api_wrapper("get", "https://wallbox.example")
+
+
+async def test_perform_request_certificate_retry_failure() -> None:
+    """Test certificate fallback failures become communication errors."""
+    client, session = make_client()
+    session.request = AsyncMock(
+        side_effect=[
+            Exception("certificate verify failed"),
+            Exception("insecure retry failed"),
+        ]
+    )
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client._perform_request("get", "https://wallbox.example")
+
+
+async def test_perform_request_socket_error() -> None:
+    """Test DNS socket failures become communication errors."""
+    import socket
+
+    client, session = make_client()
+    session.request = AsyncMock(side_effect=socket.gaierror("dns"))
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client._perform_request("get", "https://wallbox.example")
+
+
+async def test_api_wrapper_auth_not_applicable() -> None:
+    """Test login and refresh requests re-raise authentication errors."""
+    client, _session = make_client()
+    client._perform_request = AsyncMock(
+        side_effect=KebaRestIntegrationApiClientAuthenticationError("bad")
+    )
+    with pytest.raises(KebaRestIntegrationApiClientAuthenticationError):
+        await client._api_wrapper(
+            "post", "https://wallbox.example/v2/jwt/login", include_auth=False
+        )

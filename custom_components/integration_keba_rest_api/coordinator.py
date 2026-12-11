@@ -162,5 +162,5 @@ def _extract_version(
 def _version_key(version: str) -> tuple[int, int, int]:
     """Return the numeric part used to compare firmware versions."""
     major, minor, patch = version.lstrip("v").split(".", maxsplit=2)
-    patch = re.match(r"\d+", patch)
-    return int(major), int(minor), int(patch.group()) if patch else 0
+    patch_match = re.match(r"\d+", patch)
+    return int(major), int(minor), int(patch_match.group()) if patch_match else 0

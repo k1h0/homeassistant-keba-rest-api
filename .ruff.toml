@@ -23,3 +23,19 @@ keep-runtime-typing = true
 
 [lint.mccabe]
 max-complexity = 25
+
+[lint.per-file-ignores]
+"tests/**" = [
+    "ANN001",
+    "ANN201",
+    "EXE002",
+    "FBT003",
+    "INP001",
+    "PLC0415",
+    "PLR0913",
+    "PLR2004",
+    "PT012",
+    "RUF034",
+    "S101",
+    "SLF001",
+]

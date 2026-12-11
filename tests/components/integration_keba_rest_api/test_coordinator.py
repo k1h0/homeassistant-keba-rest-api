@@ -1,0 +1,226 @@
+"""Tests for KEBA coordinators."""
+
+from unittest.mock import MagicMock
+
+import pytest
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
+
+from custom_components.integration_keba_rest_api.api import (
+    KebaRestIntegrationApiClientAuthenticationError,
+    KebaRestIntegrationApiClientError,
+)
+from custom_components.integration_keba_rest_api.coordinator import (
+    KebaDataUpdateCoordinator,
+    KebaUpdateCoordinator,
+    _extract_version,
+)
+from custom_components.integration_keba_rest_api.data import (
+    KebaRestIntegrationData,
+    KebaUpdateState,
+)
+
+
+def make_data(entry, client) -> None:
+    """Attach runtime data to an entry."""
+    entry.runtime_data = KebaRestIntegrationData(
+        client=client,
+        coordinator=None,
+        update_coordinator=None,
+        integration=MagicMock(),
+    )
+
+
+async def test_wallbox_coordinator_success(
+    hass, mock_config_entry, mock_api, wallbox_detail
+):
+    """Test wallbox detail aggregation."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert await coordinator._async_update_data() == {"123456": wallbox_detail}
+
+
+async def test_wallbox_coordinator_auth_error(hass, mock_config_entry, mock_api):
+    """Test authentication errors are converted to ConfigEntryAuthFailed."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_all_wallboxes.side_effect = (
+        KebaRestIntegrationApiClientAuthenticationError("bad")
+    )
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    with pytest.raises(ConfigEntryAuthFailed):
+        await coordinator._async_update_data()
+
+
+async def test_wallbox_coordinator_update_error(hass, mock_config_entry, mock_api):
+    """Test communication errors are converted to UpdateFailed."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_all_wallboxes.side_effect = KebaRestIntegrationApiClientError(
+        "down"
+    )
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+
+
+async def test_wallbox_detail_error_is_skipped(hass, mock_config_entry, mock_api):
+    """Test one wallbox detail failure does not prevent other data."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_all_wallboxes.return_value = {
+        "wallboxes": [{"serialNumber": "missing"}, {"serialNumber": ""}]
+    }
+    mock_api.async_get_wallbox.side_effect = KebaRestIntegrationApiClientError(
+        "missing"
+    )
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert await coordinator._async_update_data() == {}
+
+
+async def test_update_coordinator(hass, mock_config_entry, mock_api):
+    """Test update portal state aggregation."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba-updates",
+        config_entry=mock_config_entry,
+    )
+    state = await coordinator._async_update_data()
+    assert state.installed_version == "1.2.3"
+    assert state.latest_version == "1.3.0"
+    assert state.location == "https://wallbox.example/update.bin"
+
+
+async def test_update_coordinator_no_portal(hass, mock_config_entry, mock_api):
+    """Test missing portal information preserves the installed version."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_update_portal_with_status.side_effect = (
+        KebaRestIntegrationApiClientError("missing")
+    )
+    coordinator = KebaUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba-updates",
+        config_entry=mock_config_entry,
+    )
+    state = await coordinator._async_update_data()
+    assert state.installed_version == "1.2.3"
+    assert state.latest_version is None
+
+
+async def test_update_coordinator_no_update_status(hass, mock_config_entry, mock_api):
+    """Test a 202 portal response is reported as no update."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_update_portal_with_status.return_value = (
+        {"checkDate": 123},
+        202,
+    )
+    coordinator = KebaUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba-updates",
+        config_entry=mock_config_entry,
+    )
+    state = await coordinator._async_update_data()
+    assert state.check_date == 123
+    assert state.latest_version == "1.2.3"
+
+
+async def test_update_coordinator_non_dict_portal(hass, mock_config_entry, mock_api):
+    """Test text portal payloads are ignored."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_update_portal_with_status.return_value = ("text", 200)
+    coordinator = KebaUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba-updates",
+        config_entry=mock_config_entry,
+    )
+    assert isinstance(await coordinator._async_update_data(), KebaUpdateState)
+
+
+async def test_check_for_updates(hass, mock_config_entry, mock_api):
+    """Test portal check triggers a refresh."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba-updates",
+        config_entry=mock_config_entry,
+    )
+    await coordinator.async_check_for_updates()
+    mock_api.async_check_update_portal.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("description", "installed", "expected"),
+    [
+        ("Update auf v1.5.0", "1.2.3", "1.5.0"),
+        ("Versions 1.2.4 and 1.2.5", "1.2.3", "1.2.5"),
+        ("No version", "1.2.3", None),
+        (None, "1.2.3", None),
+        ("No version", None, None),
+    ],
+)
+def test_extract_version(description, installed, expected):
+    """Test strict firmware version extraction."""
+    assert _extract_version(description, installed) == expected
+
+
+async def test_wallbox_unexpected_detail_error(hass, mock_config_entry, mock_api):
+    """Test unexpected wallbox detail errors are handled."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_wallbox.side_effect = RuntimeError("broken")
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert await coordinator._async_update_data() == {}
+
+
+async def test_wallbox_persists_changed_refresh_token(
+    hass, mock_config_entry, mock_api
+):
+    """Test a changed refresh token is persisted."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.get_refresh_token.return_value = "changed"
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    await coordinator._async_update_data()
+    assert mock_config_entry.data["refreshToken"] == "changed"

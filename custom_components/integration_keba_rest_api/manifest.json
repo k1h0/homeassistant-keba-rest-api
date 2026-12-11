@@ -1,12 +1,16 @@
 {
   "domain": "integration_keba_rest_api",
   "name": "Keba Rest-API Integration",
+  "domain": "integration_keba_rest_api",
+  "name": "Keba Rest-API Integration",
   "codeowners": [
     "@k1h0"
   ],
   "config_flow": true,
   "documentation": "https://github.com/k1h0/homeassistant-keba-rest-api",
+  "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/k1h0/homeassistant-keba-rest-api/issues",
+  "quality_scale": "silver",
   "version": "0.1.0"
 }

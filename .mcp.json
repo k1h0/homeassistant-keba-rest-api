@@ -1,12 +1,14 @@
 {
-	"servers": {
+	"mcpServers": {
 		"fetch": {
+			"type": "stdio",
 			"command": "uvx",
 			"args": [
 				"mcp-server-fetch"
 			],
-			"type": "stdio"
+			"tools": [
+				"*"
+			]
 		}
-	},
-	"inputs": []
+	}
 }

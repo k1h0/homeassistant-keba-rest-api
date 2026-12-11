@@ -15,7 +15,7 @@ from .api import (
     KebaRestIntegrationApiClientAuthenticationError,
     KebaRestIntegrationApiClientCommunicationError,
     KebaRestIntegrationApiClientError,
-)
+)  # type: ignore[arg-type]
 from .const import DOMAIN, LOGGER
 
 
@@ -36,7 +36,7 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     url=user_input[CONF_URL],
                     username=user_input[CONF_USERNAME],
                     password=user_input[CONF_PASSWORD],
-                )
+                )  # type: ignore[arg-type]
             except KebaRestIntegrationApiClientAuthenticationError as exception:
                 LOGGER.warning(exception)
                 _errors["base"] = "auth"
@@ -69,7 +69,7 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
+            data_schema=vol.Schema(  # type: ignore[arg-type]
                 {
                     vol.Required(
                         CONF_URL,
@@ -144,7 +144,7 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema(
+            data_schema=vol.Schema(  # type: ignore[arg-type]
                 {
                     vol.Required(CONF_PASSWORD): selector.TextSelector(
                         selector.TextSelectorConfig(
@@ -172,15 +172,12 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Return options flow handler for this integration."""
-        return OptionsFlowHandler(config_entry)
+        del config_entry
+        return OptionsFlowHandler()
 
 
 class OptionsFlowHandler(config_entries.OptionsFlow):
     """Handle options for the integration."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow with the related config entry."""
-        self.config_entry: config_entries.ConfigEntry = config_entry
 
     async def async_step_init(
         self, user_input: dict | None = None
@@ -189,10 +186,10 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
-        current = self.config_entry.options or {}
+        current = dict(self.config_entry.options or {})
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
+            data_schema=vol.Schema(  # type: ignore[arg-type]
                 {
                     vol.Optional(
                         "coordinator_poll_interval",
@@ -202,7 +199,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                             min=5,
                             max=3600,
                             mode=selector.NumberSelectorMode.BOX,
-                        )
+                        )  # type: ignore[arg-type]
                     ),
                     vol.Optional(
                         "confirm_timeout",
