@@ -10,6 +10,7 @@ __pycache__
 .coverage
 coverage.xml
 .ruff_cache
+.mypy_cache
 
 # Local API documentation source configuration
 docs/keba-rest-api/.env
