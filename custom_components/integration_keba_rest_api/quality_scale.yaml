@@ -2,169 +2,169 @@ rules:
   # Bronze
   action-setup:
     status: done
-    comment: "Services are registered once in async_setup: custom_components/integration_keba_rest_api/__init__.py."
+    comment: "Evidence: __init__.py async_setup calls async_register_wallbox_services(hass), and services.py registers the fetch/start/stop handlers once."
   appropriate-polling:
-    status: done
-    comment: "The wallbox coordinator defaults to a 60-second configurable interval and the update coordinator polls hourly: __init__.py and coordinator.py."
+    status: todo
+    comment: "Evidence: __init__.py creates a wallbox coordinator at 60 seconds and an hourly update coordinator. It is not yet proven appropriate; config_flow.py also exposes coordinator_poll_interval as an options-flow setting, contrary to the rule's setup guidance."
   brands:
     status: todo
-    comment: "Local brand assets exist in custom_components/integration_keba_rest_api/brand/, but repository membership/branding evidence is not established."
+    comment: "Evidence: local assets exist at custom_components/integration_keba_rest_api/brand/icon.png and logo.png, but no evidence is present that the assets are registered in the Home Assistant brands repository."
   common-modules:
     status: done
-    comment: "The coordinator and base entity live in coordinator.py and entity.py."
+    comment: "Evidence: KebaDataUpdateCoordinator/KebaUpdateCoordinator are in coordinator.py and KebaRestIntegrationEntity is in entity.py."
   config-flow:
     status: done
-    comment: "A UI config flow is enabled in manifest.json and implemented in config_flow.py."
+    comment: "Evidence: manifest.json enables config_flow, config_flow.py implements user/options/reauth setup, and strings.json provides data/data_description for every setup and options field plus complete reauth translations."
   config-flow-test-coverage:
     status: done
-    comment: "Tests in tests/components/integration_keba_rest_api/test_config_flow.py cover user setup, errors, recovery, duplicate entries, reauth, and options."
+    comment: "Evidence: test_config_flow.py covers happy setup, unique ID, all user-flow errors and recovery, duplicate entries, reauth success/error recovery, and options."
   dependency-transparency:
     status: exempt
-    comment: "The integration has no third-party integration package dependency declared in manifest.json; Home Assistant-provided aiohttp is used by the client."
+    comment: "Exemption evidence: manifest.json declares no requirements/package dependency; api.py uses Home Assistant-provided aiohttp."
   docs-actions:
     status: todo
-    comment: "README.md describes start/stop control generally, but it does not document the fetch_data, start_charging, and stop_charging action schemas and targets."
+    comment: "Evidence: services.yaml defines fetch_data, start_charging, and stop_charging; README.md only gives a general start/stop description and no action schema/target documentation."
   docs-conditions:
     status: exempt
-    comment: "The integration defines no Home Assistant conditions."
+    comment: "Exemption evidence: repository search finds no conditions.py or condition registration."
   docs-high-level-description:
-    status: done
-    comment: "README.md has Why, What, and API/wallbox description sections."
+    status: todo
+    comment: "Evidence: README.md has Why and What sections describing KEBA wallboxes, but no home-assistant.io integration-page PR or equivalent official integration documentation is present."
   docs-installation-instructions:
-    status: done
-    comment: "README.md documents HACS and manual installation plus the in-UI setup steps."
+    status: todo
+    comment: "Evidence: README.md documents HACS, manual installation, and setup steps. The rule requires a home-assistant.io integration page; no such page artifact is in this repository."
   docs-removal-instructions:
     status: todo
-    comment: "README.md does not document removal from Home Assistant or HACS."
+    comment: "Evidence: README.md's How section ends after setup and contains no removal steps for Home Assistant or HACS."
   docs-triggers:
     status: exempt
-    comment: "The integration defines no Home Assistant triggers."
+    comment: "Exemption evidence: repository search finds no triggers.py or trigger registration."
   entity-event-setup:
     status: exempt
-    comment: "Entities are coordinator-polling entities and do not subscribe to external events."
+    comment: "Exemption evidence: entities extend CoordinatorEntity and the integration has no separate event subscriptions outside the coordinator."
   entity-unique-id:
     status: done
-    comment: "Wallbox sensors, binary sensors, buttons, and the firmware update entity assign stable unique IDs."
+    comment: "Evidence: sensor.py, binary_sensor.py, and button.py derive IDs from wallbox serial plus metric/action; update.py uses entry ID plus firmware_update. Tests exercise platform entity setup."
   has-entity-name:
     status: todo
-    comment: "Only button and update entities set _attr_has_entity_name=True; sensor and binary-sensor entities use explicit names instead."
+    comment: "Evidence: button.py:68 and update.py:76 set _attr_has_entity_name=True; sensor.py:151-202 and binary_sensor.py:76-96 use explicit _attr_name values and set no has_entity_name flag."
   runtime-data:
     status: done
-    comment: "async_setup_entry stores the client/coordinators in entry.runtime_data in __init__.py."
+    comment: "Evidence: __init__.py stores KebaRestIntegrationData(client, coordinator, update_coordinator) in entry.runtime_data; data.py defines typed KebaRestIntegrationConfigEntry."
   test-before-configure:
     status: done
-    comment: "async_step_user calls the JWT login credential test before creating an entry in config_flow.py."
+    comment: "Evidence: config_flow.py async_step_user awaits _test_credentials/async_login_jwt before async_create_entry; test_config_flow.py verifies errors and recovery."
   test-before-setup:
-    status: done
-    comment: "async_setup_entry authenticates and awaits coordinator.async_config_entry_first_refresh; ConfigEntryAuthFailed is raised for invalid credentials."
+    status: todo
+    comment: "Evidence: __init__.py awaits first coordinator refresh and raises ConfigEntryAuthFailed for auth failures, but general communication login failures return False instead of raising ConfigEntryNotReady; test_init.py exercises auth and general login branches."
   unique-config-entry:
-    status: done
-    comment: "The config flow derives a slugified URL unique ID and aborts configured duplicates in config_flow.py."
+    status: todo
+    comment: "Evidence: config_flow.py derives a slugified URL unique ID and aborts duplicates; test_config_flow.py verifies the duplicate case. The URL/host slug is mutable and rule guidance prefers a stable service/wallbox identifier."
 
   # Silver
   action-exceptions:
-    status: done
-    comment: "Charging buttons and service handlers raise HomeAssistantError for API or target failures; api.py exposes typed communication/authentication errors."
+    status: todo
+    comment: "Evidence: target-validation failures raise HomeAssistantError in services.py, but services.py API calls do not catch KebaRestIntegrationApiClientError. button.py wraps API errors in HomeAssistantError; no explicit translated exception mapping exists."
   config-entry-unloading:
     status: done
-    comment: "async_unload_entry unloads every declared platform in __init__.py."
+    comment: "Evidence: __init__.py async_unload_entry calls async_unload_platforms for PLATFORMS, and test_init.py tests unloading."
   docs-configuration-parameters:
     status: todo
-    comment: "README.md does not document the coordinator_poll_interval and confirm_timeout options."
+    comment: "Evidence: config_flow.py exposes coordinator_poll_interval and confirm_timeout, but README.md only points users to options generically and neither option is explained."
   docs-installation-parameters:
     status: done
-    comment: "README.md documents URL, username, and password setup fields."
+    comment: "Evidence: README.md setup steps document URL, username, and password; config_flow.py defines the same three required fields."
   entity-unavailable:
     status: done
-    comment: "CoordinatorEntity-backed sensors, binary sensors, buttons, and update entities inherit coordinator availability handling."
+    comment: "Evidence: sensor/binary/button/update entities derive from CoordinatorEntity or KebaRestIntegrationEntity, so coordinator last_update_success availability is inherited."
   integration-owner:
     status: done
-    comment: "manifest.json declares @k1h0 in codeowners."
+    comment: "Evidence: manifest.json codeowners contains @k1h0."
   log-when-unavailable:
     status: todo
-    comment: "The update of coordinator failures relies on DataUpdateCoordinator logging; no explicit integration-specific one-log-on-lost/one-log-on-recovery transition is present."
+    comment: "Evidence: coordinator.py raises plain UpdateFailed for wallbox API errors; it uses no UpdateFailedUnreachable, and no integration-specific lost/recovered log state is implemented."
   parallel-updates:
     status: todo
-    comment: "No platform defines a PARALLEL_UPDATES constant."
+    comment: "Evidence: sensor.py, binary_sensor.py, button.py, and update.py contain no module-level PARALLEL_UPDATES constant."
   reauthentication-flow:
     status: done
-    comment: "config_flow.py implements async_step_reauth and reauth_confirm and updates the existing entry."
+    comment: "Evidence: config_flow.py implements async_step_reauth/reauth_confirm and test_config_flow.py verifies success and recovery."
   test-coverage:
-    status: done
-    comment: "tests/components/integration_keba_rest_api/ exercises setup, config flows, API operations, coordinators, entities, services, and firmware updates; pytest coverage is above 95% in the integration run."
+    status: todo
+    comment: "Evidence: tests/components/integration_keba_rest_api/ exercises setup, flows, API, coordinators, entities, services, and updates. Coverage is unverified in this audit because pytest exited during conftest import with Cannot allocate memory."
 
   # Gold
   devices:
-    status: done
-    comment: "Wallbox and firmware entities provide DeviceInfo with integration identifiers."
+    status: todo
+    comment: "Evidence: sensor.py, binary_sensor.py, button.py, and update.py provide DeviceInfo identifiers. Complete device metadata (manufacturer, model, serial number, firmware/hardware versions) is not populated in DeviceInfo from the wallbox payload."
   diagnostics:
     status: todo
-    comment: "No diagnostics.py or async_get_config_entry_diagnostics implementation exists."
+    comment: "Evidence: repository search finds no diagnostics.py, async_get_config_entry_diagnostics, or async_get_device_diagnostics."
   discovery:
     status: exempt
-    comment: "The API requires a configured wallbox URL and no Home Assistant discovery mechanism is advertised."
+    comment: "Exemption evidence: setup requires URL/credentials and manifest.json declares no discovery key."
   discovery-update-info:
     status: exempt
-    comment: "Discovery is not implemented, so there is no discovered address to update."
+    comment: "Exemption evidence: discovery is not implemented, so no discovered address can change."
   docs-data-update:
     status: todo
-    comment: "README.md does not explain coordinator polling intervals or firmware update refresh behavior."
+    comment: "Evidence: __init__.py sets wallbox 60-second polling and update polling hourly, but README.md does not document update frequency or refresh behavior."
   docs-examples:
     status: todo
-    comment: "README.md has no automation or blueprint example."
+    comment: "Evidence: README.md ends with generic next steps and contains no automation, script, or blueprint example."
   docs-known-limitations:
     status: todo
-    comment: "README.md mentions several firmware update limitations, but there is no complete known-limitations section covering connectivity, credentials, or update scope."
+    comment: "Evidence: README.md mentions local .keb uploads and update-lock removal limitations, but there is no known-limitations section covering connectivity, certificates, credentials, update scope, or device support."
   docs-supported-devices:
     status: todo
-    comment: "README.md does not provide an explicit supported/unsupported wallbox model list."
+    comment: "Evidence: README.md says KEBA wallboxes generically and provides no supported/unsupported model or firmware matrix."
   docs-supported-functions:
     status: done
-    comment: "README.md lists authentication, wallbox polling, charging control, and firmware update functions."
+    comment: "Evidence: README.md lists JWT auth, wallbox polling, start/stop charging, entity display, and firmware update functions."
   docs-troubleshooting:
     status: todo
-    comment: "README.md gives a generic log/Issue pointer but no troubleshooting steps for certificate, credentials, connectivity, or update failures."
+    comment: "Evidence: README.md only advises checking logs and opening an issue; it has no steps for SSL fallback, bad credentials, unreachable API, reauth, or firmware update failures."
   docs-use-cases:
     status: todo
-    comment: "README.md describes capabilities but no concrete user use cases or dashboards."
+    comment: "Evidence: README.md describes capability categories but provides no concrete dashboard, automation, or user use-case walkthrough."
   dynamic-devices:
     status: done
-    comment: "Sensor, binary-sensor, and button platforms add entities when their coordinator discovers a new wallbox serial."
+    comment: "Evidence: sensor.py, binary_sensor.py, and button.py add listeners that compare serial sets and add entities for newly discovered wallboxes; test_platforms.py exercises this listener behavior."
   entity-category:
     status: todo
-    comment: "No entity category is assigned to diagnostic/configuration entities."
+    comment: "Evidence: grep of sensor.py, binary_sensor.py, button.py, and update.py finds no EntityCategory or entity_category assignments."
   entity-device-class:
     status: done
-    comment: "Current, energy, power, temperature, plug, power-binary, and firmware entities use fitting device classes where applicable."
+    comment: "Evidence: sensor.py defines CURRENT/ENERGY/POWER/TEMPERATURE, binary_sensor.py defines PLUG/POWER, and update.py defines UpdateDeviceClass.FIRMWARE."
   entity-disabled-by-default:
     status: todo
-    comment: "No entities are explicitly evaluated or disabled as noisy or low-popularity diagnostics."
+    comment: "Evidence: no entity descriptions set entity_registry_enabled_default=False, and no entity setup code explicitly disables low-use diagnostics."
   entity-translations:
     status: todo
-    comment: "Only button names use translation keys; sensor, binary sensor, and update names remain non-translated literals."
+    comment: "Evidence: only button.py:83-92 uses _attr_translation_key; sensor.py and binary_sensor.py use _attr_name literals, and update.py:76-77 uses a literal name."
   exception-translations:
     status: todo
-    comment: "Service and update action errors are raised with literal messages rather than strings.json translations."
+    comment: "Evidence: button.py, services.py, and update.py raise literal HomeAssistantError messages. translations/en.json and de.json have no exceptions section and no translation_domain/translation_key usage."
   icon-translations:
     status: todo
-    comment: "Icons are assigned directly as attributes and no icons.json translation file exists."
+    comment: "Evidence: button.py assigns mdi:* icons directly and no icons.json exists; translations only contain config, services, and button entity names."
   reconfiguration-flow:
     status: todo
-    comment: "No async_step_reconfigure implementation exists; users must remove/re-add or use options only."
+    comment: "Evidence: config_flow.py implements user, reauth, and options flows only; there is no async_step_reconfigure or reconfigure_successful test."
   repair-issues:
     status: todo
-    comment: "No repair issue or issue_registry implementation exists."
+    comment: "Evidence: repository search finds no ir.async_create_issue or issue_registry use."
   stale-devices:
     status: todo
-    comment: "Dynamic listeners add devices but do not remove devices that disappear from the wallboxes API."
+    comment: "Evidence: sensor.py, binary_sensor.py, and button.py only compute the added serial set; no removed set or async_remove_config_entry_device implementation exists."
 
   # Platinum
   async-dependency:
     status: done
-    comment: "The integration's HTTP client uses aiohttp and async/await throughout api.py."
+    comment: "Evidence: api.py defines async API methods and uses aiohttp session calls; the integration has no synchronous HTTP dependency."
   inject-websession:
     status: done
-    comment: "async_setup_entry passes async_get_clientsession(hass) into KebaRestIntegrationApiClient."
+    comment: "Evidence: __init__.py passes async_get_clientsession(hass) to KebaRestIntegrationApiClient, and config_flow.py uses async_create_clientsession for setup validation."
   strict-typing:
     status: todo
-    comment: "Some integration modules use typed aliases and TYPE_CHECKING, but strict mypy configuration/strict typing coverage is not established."
+    comment: "Evidence: data.py defines KebaRestIntegrationConfigEntry and modules use type aliases, but no repository .strict-typing entry exists and mypy strict coverage could not be established by this audit."

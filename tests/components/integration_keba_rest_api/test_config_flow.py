@@ -1,5 +1,7 @@
 """Tests for the KEBA config flow."""
 
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -15,6 +17,32 @@ from custom_components.integration_keba_rest_api.api import (
     KebaRestIntegrationApiClientError,
 )
 from custom_components.integration_keba_rest_api.const import DOMAIN
+
+
+def test_config_flow_strings_cover_all_fields() -> None:
+    """Test that config and options fields have labels and descriptions."""
+    strings_path = (
+        Path(__file__).parents[3]
+        / "custom_components"
+        / "integration_keba_rest_api"
+        / "strings.json"
+    )
+    strings = json.loads(strings_path.read_text(encoding="utf-8"))
+
+    user_step = strings["config"]["step"]["user"]
+    assert set(user_step["data"]) == set(user_step["data_description"])
+    assert set(user_step["data"]) == {"url", "username", "password"}
+
+    reauth_step = strings["config"]["step"]["reauth_confirm"]
+    assert set(reauth_step["data"]) == set(reauth_step["data_description"])
+    assert set(reauth_step["data"]) == {"password"}
+
+    options_step = strings["options"]["step"]["init"]
+    assert set(options_step["data"]) == set(options_step["data_description"])
+    assert set(options_step["data"]) == {
+        "coordinator_poll_interval",
+        "confirm_timeout",
+    }
 
 
 async def test_user_flow(hass: HomeAssistant) -> None:

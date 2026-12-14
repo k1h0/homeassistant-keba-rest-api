@@ -2,21 +2,53 @@
     "config": {
         "step": {
             "user": {
-                "description": "If you need help with the configuration have a look here: https://github.com/k1h0/integration_keba_rest_api",
+                "title": "Set up KEBA wallbox",
+                "description": "Enter the connection details for your KEBA wallbox.",
                 "data": {
                     "url": "URL",
                     "username": "Username",
                     "password": "Password"
+                },
+                "data_description": {
+                    "url": "Base URL of the KEBA wallbox, including scheme and port.",
+                    "username": "Username used to sign in to the wallbox.",
+                    "password": "Password used to sign in to the wallbox."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Reauthenticate KEBA wallbox",
+                "description": "Enter the new password for this wallbox.",
+                "data": {
+                    "password": "Password"
+                },
+                "data_description": {
+                    "password": "New password used to sign in to the wallbox."
                 }
             }
         },
         "error": {
-            "auth": "Username/Password is wrong.",
-            "connection": "Unable to connect to the server.",
-            "unknown": "Unknown error occurred."
+            "auth": "The username or password is incorrect.",
+            "connection": "Unable to connect to the wallbox.",
+            "unknown": "An unknown error occurred."
         },
         "abort": {
-            "already_configured": "This entry is already configured."
+            "already_configured": "This wallbox is already configured.",
+            "reauth_successful": "Reauthentication was successful."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "KEBA wallbox options",
+                "data": {
+                    "coordinator_poll_interval": "Poll interval",
+                    "confirm_timeout": "Charging action confirmation timeout"
+                },
+                "data_description": {
+                    "coordinator_poll_interval": "How often, in seconds, the wallbox status is polled.",
+                    "confirm_timeout": "How long, in seconds, to wait for a charging action to be confirmed."
+                }
+            }
         }
     },
     "services": {

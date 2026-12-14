@@ -2,21 +2,53 @@
     "config": {
         "step": {
             "user": {
-                "description": "Wenn Sie Hilfe bei der Konfiguration benoetigen, sehen Sie hier nach: https://github.com/k1h0/integration_keba_rest_api",
+                "title": "KEBA-Wallbox einrichten",
+                "description": "Geben Sie die Verbindungsdaten fuer Ihre KEBA-Wallbox ein.",
                 "data": {
                     "url": "URL",
                     "username": "Username",
                     "password": "Password"
+                },
+                "data_description": {
+                    "url": "Basis-URL der KEBA-Wallbox inklusive Protokoll und Port.",
+                    "username": "Benutzername fuer die Anmeldung an der Wallbox.",
+                    "password": "Passwort fuer die Anmeldung an der Wallbox."
+                }
+            },
+            "reauth_confirm": {
+                "title": "KEBA-Wallbox erneut authentifizieren",
+                "description": "Geben Sie das neue Passwort fuer diese Wallbox ein.",
+                "data": {
+                    "password": "Passwort"
+                },
+                "data_description": {
+                    "password": "Neues Passwort fuer die Anmeldung an der Wallbox."
                 }
             }
         },
         "error": {
-            "auth": "Username/Password ist falsch.",
-            "connection": "Verbindung zum Server nicht moeglich.",
-            "unknown": "Unbekannter Fehler aufgetreten."
+            "auth": "Der Benutzername oder das Passwort ist falsch.",
+            "connection": "Verbindung zur Wallbox nicht moeglich.",
+            "unknown": "Ein unbekannter Fehler ist aufgetreten."
         },
         "abort": {
-            "already_configured": "Dieser Eintrag ist bereits konfiguriert."
+            "already_configured": "Diese Wallbox ist bereits konfiguriert.",
+            "reauth_successful": "Die erneute Authentifizierung war erfolgreich."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Optionen der KEBA-Wallbox",
+                "data": {
+                    "coordinator_poll_interval": "Abfrageintervall",
+                    "confirm_timeout": "Zeitlimit fuer Ladeaktionen"
+                },
+                "data_description": {
+                    "coordinator_poll_interval": "Wie oft in Sekunden der Wallbox-Status abgefragt wird.",
+                    "confirm_timeout": "Wie lange in Sekunden auf die Bestaetigung einer Ladeaktion gewartet wird."
+                }
+            }
         }
     },
     "services": {
