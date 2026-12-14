@@ -37,9 +37,7 @@ With strict typing, use a typed config entry everywhere you get one: in `async_s
 type MyConfigEntry = ConfigEntry[MyClient]
 
 
-async def async_setup_entry(
-    hass: HomeAssistant, entry: MyConfigEntry
-) -> None:
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> None:
     """Set up My integration from a config entry."""
 ```
 

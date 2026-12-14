@@ -25,9 +25,7 @@ async def async_step_user(
     """Handle a flow started by the user."""
     errors: dict[str, str] = {}
     if user_input is not None:
-        client = MyClient(
-            user_input[CONF_HOST], async_get_clientsession(self.hass)
-        )
+        client = MyClient(user_input[CONF_HOST], async_get_clientsession(self.hass))
         try:
             await client.get_device_info()
         except MyConnectionError:
@@ -38,9 +36,7 @@ async def async_step_user(
             LOGGER.exception("Unexpected exception")
             errors["base"] = "unknown"
         else:
-            return self.async_create_entry(
-                title="My integration", data=user_input
-            )
+            return self.async_create_entry(title="My integration", data=user_input)
 
     return self.async_show_form(
         step_id="user",
