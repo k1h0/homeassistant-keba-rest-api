@@ -41,11 +41,9 @@
             "init": {
                 "title": "Optionen der KEBA-Wallbox",
                 "data": {
-                    "coordinator_poll_interval": "Abfrageintervall",
                     "confirm_timeout": "Zeitlimit fuer Ladeaktionen"
                 },
                 "data_description": {
-                    "coordinator_poll_interval": "Wie oft in Sekunden der Wallbox-Status abgefragt wird.",
                     "confirm_timeout": "Wie lange in Sekunden auf die Bestaetigung einer Ladeaktion gewartet wird."
                 }
             }

@@ -41,11 +41,9 @@
       "init": {
         "title": "KEBA wallbox options",
         "data": {
-          "coordinator_poll_interval": "Poll interval",
           "confirm_timeout": "Charging action confirmation timeout"
         },
         "data_description": {
-          "coordinator_poll_interval": "How often, in seconds, the wallbox status is polled.",
           "confirm_timeout": "How long, in seconds, to wait for a charging action to be confirmed."
         }
       }

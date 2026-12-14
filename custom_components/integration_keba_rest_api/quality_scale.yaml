@@ -4,8 +4,8 @@ rules:
     status: done
     comment: "Evidence: __init__.py async_setup calls async_register_wallbox_services(hass), and services.py registers the fetch/start/stop handlers once."
   appropriate-polling:
-    status: todo
-    comment: "Evidence: __init__.py creates a wallbox coordinator at 60 seconds and an hourly update coordinator. It is not yet proven appropriate; config_flow.py also exposes coordinator_poll_interval as an options-flow setting, contrary to the rule's setup guidance."
+    status: done
+    comment: "Evidence: async_setup_entry sets the wallbox coordinator to a fixed 60-second interval for timely status updates without excessive polling; the options flow has no polling field. test_init.py verifies this interval and the separate hourly update interval."
   brands:
     status: todo
     comment: "Evidence: local assets exist at custom_components/integration_keba_rest_api/brand/icon.png and logo.png, but no evidence is present that the assets are registered in the Home Assistant brands repository."
@@ -70,7 +70,7 @@ rules:
     comment: "Evidence: __init__.py async_unload_entry calls async_unload_platforms for PLATFORMS, and test_init.py tests unloading."
   docs-configuration-parameters:
     status: todo
-    comment: "Evidence: config_flow.py exposes coordinator_poll_interval and confirm_timeout, but README.md only points users to options generically and neither option is explained."
+    comment: "Evidence: config_flow.py exposes confirm_timeout; README.md mentions it only as an example and does not explain its purpose or range."
   docs-installation-parameters:
     status: done
     comment: "Evidence: README.md setup steps document URL, username, and password; config_flow.py defines the same three required fields."

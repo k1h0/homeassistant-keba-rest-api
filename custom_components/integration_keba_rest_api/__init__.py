@@ -94,9 +94,7 @@ async def async_setup_entry(
         logger=LOGGER,
         name=DOMAIN,
         config_entry=entry,
-        update_interval=timedelta(
-            seconds=max(5, int(entry.options.get("coordinator_poll_interval", 60)))
-        ),
+        update_interval=timedelta(seconds=60),
         always_update=True,
     )
     update_coordinator = KebaUpdateCoordinator(

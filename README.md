@@ -73,7 +73,7 @@ Zertifikatsfehlern einmalig einen Fallback ohne SSL-Verifikation.
 
 ## Next steps
 
-- Optionen in der Integration pruefen (z. B. Polling-Intervall, Confirm-Timeout).
+- Optionen in der Integration pruefen (z. B. Confirm-Timeout).
 - Entitaeten im Dashboard einbinden und Automationen erstellen.
 - Bei Problemen Logs in Home Assistant pruefen und ein Issue erstellen:
   https://github.com/k1h0/homeassistant-keba-rest-api/issues

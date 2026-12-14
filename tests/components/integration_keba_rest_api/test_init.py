@@ -1,5 +1,6 @@
 """Tests for integration setup and unloading."""
 
+from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -51,11 +52,11 @@ async def test_setup_entry_login(hass, mock_config_entry, mock_api) -> None:
         patch(
             "custom_components.integration_keba_rest_api.KebaDataUpdateCoordinator",
             return_value=wallbox_coordinator,
-        ),
+        ) as wallbox_coordinator_factory,
         patch(
             "custom_components.integration_keba_rest_api.KebaUpdateCoordinator",
             return_value=update_coordinator,
-        ),
+        ) as update_coordinator_factory,
         patch.object(
             hass.config_entries,
             "async_forward_entry_setups",
@@ -66,6 +67,14 @@ async def test_setup_entry_login(hass, mock_config_entry, mock_api) -> None:
 
     assert mock_config_entry.runtime_data.client is mock_api
     assert mock_config_entry.runtime_data.coordinator is wallbox_coordinator
+    assert (
+        wallbox_coordinator_factory.call_args.kwargs["update_interval"]
+        == timedelta(seconds=60)
+    )
+    assert (
+        update_coordinator_factory.call_args.kwargs["update_interval"]
+        == timedelta(hours=1)
+    )
     wallbox_coordinator.async_config_entry_first_refresh.assert_awaited_once()
     update_coordinator.async_refresh.assert_awaited_once()
 

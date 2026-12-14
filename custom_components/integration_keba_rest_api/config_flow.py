@@ -192,16 +192,6 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             data_schema=vol.Schema(  # type: ignore[arg-type]
                 {
                     vol.Optional(
-                        "coordinator_poll_interval",
-                        default=current.get("coordinator_poll_interval", 60),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=5,
-                            max=3600,
-                            mode=selector.NumberSelectorMode.BOX,
-                        )  # type: ignore[arg-type]
-                    ),
-                    vol.Optional(
                         "confirm_timeout",
                         default=current.get("confirm_timeout", 60),
                     ): selector.NumberSelector(

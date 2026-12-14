@@ -39,10 +39,7 @@ def test_config_flow_strings_cover_all_fields() -> None:
 
     options_step = strings["options"]["step"]["init"]
     assert set(options_step["data"]) == set(options_step["data_description"])
-    assert set(options_step["data"]) == {
-        "coordinator_poll_interval",
-        "confirm_timeout",
-    }
+    assert set(options_step["data"]) == {"confirm_timeout"}
 
 
 async def test_user_flow(hass: HomeAssistant) -> None:
@@ -238,13 +235,11 @@ async def test_options_flow(hass: HomeAssistant) -> None:
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
+    assert {key.schema for key in result["data_schema"].schema} == {"confirm_timeout"}
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"coordinator_poll_interval": 15, "confirm_timeout": 30},
+        {"confirm_timeout": 30},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {
-        "coordinator_poll_interval": 15,
-        "confirm_timeout": 30,
-    }
+    assert entry.options == {"confirm_timeout": 30}
