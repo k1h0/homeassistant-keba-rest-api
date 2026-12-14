@@ -67,13 +67,11 @@ async def test_setup_entry_login(hass, mock_config_entry, mock_api) -> None:
 
     assert mock_config_entry.runtime_data.client is mock_api
     assert mock_config_entry.runtime_data.coordinator is wallbox_coordinator
-    assert (
-        wallbox_coordinator_factory.call_args.kwargs["update_interval"]
-        == timedelta(seconds=60)
+    assert wallbox_coordinator_factory.call_args.kwargs["update_interval"] == timedelta(
+        seconds=60
     )
-    assert (
-        update_coordinator_factory.call_args.kwargs["update_interval"]
-        == timedelta(hours=1)
+    assert update_coordinator_factory.call_args.kwargs["update_interval"] == timedelta(
+        hours=1
     )
     wallbox_coordinator.async_config_entry_first_refresh.assert_awaited_once()
     update_coordinator.async_refresh.assert_awaited_once()
