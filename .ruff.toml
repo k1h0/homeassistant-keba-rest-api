@@ -1,6 +1,7 @@
 # The contents of this file is based on https://github.com/home-assistant/core/blob/dev/pyproject.toml
 
 target-version = "py313"
+extend-exclude = ["docs/quality-scale/**"]
 
 [lint]
 select = [
@@ -9,6 +10,7 @@ select = [
 
 ignore = [
     "ANN401", # Dynamically typed expressions (typing.Any) are disallowed
+    "CPY001", # Copyright notices are not used in this repository
     "D203", # no-blank-line-before-class (incompatible with formatter)
     "D212", # multi-line-summary-first-line (incompatible with formatter)
     "COM812", # incompatible with formatter
@@ -33,6 +35,7 @@ max-complexity = 25
     "INP001",
     "PLC0415",
     "PLR0913",
+    "PLR0917",
     "PLR2004",
     "PT012",
     "RUF034",
