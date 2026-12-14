@@ -19,9 +19,13 @@ Unloading is what makes it possible to reload, disable, or remove an integration
 Unload the platforms, and clean up when that succeeds:
 
 ```python
-async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> None:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: MyConfigEntry
+) -> None:
     """Unload a config entry."""
-    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+    await hass.config_entries.async_unload_platforms_or_raise(
+        entry, PLATFORMS
+    )
     await entry.runtime_data.client.disconnect()
 ```
 
@@ -30,7 +34,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> None:
 Often, you do not need to keep track of the cleanup yourself. Register it during setup with `entry.async_on_unload`, and Home Assistant calls it for you:
 
 ```python
-async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: MyConfigEntry
+) -> None:
     """Set up My integration from a config entry."""
     client = MyClient(entry.data[CONF_HOST])
     entry.async_on_unload(client.subscribe(_handle_event))

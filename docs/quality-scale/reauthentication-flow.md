@@ -37,7 +37,9 @@ class MyConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             entry = self._get_reauth_entry()
-            client = MyClient(entry.data[CONF_HOST], user_input[CONF_API_TOKEN])
+            client = MyClient(
+                entry.data[CONF_HOST], user_input[CONF_API_TOKEN]
+            )
             try:
                 account_id = await client.get_account_id()
             except MyAuthError:
@@ -53,7 +55,9 @@ class MyConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=probatio.Schema({probatio.Required(CONF_API_TOKEN): str}),
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_API_TOKEN): str}
+            ),
             errors=errors,
         )
 ```

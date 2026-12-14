@@ -23,7 +23,9 @@ An issue the user cannot act on is noise. It teaches users to ignore the repairs
 On setup, the integration checks the version of a local service. When it is too old, it raises a repair issue, and stops:
 
 ```python
-async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: MyConfigEntry
+) -> None:
     """Set up My integration from a config entry."""
     client = MyClient(entry.data[CONF_HOST])
     version = await client.get_version()

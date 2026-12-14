@@ -37,7 +37,6 @@ def __init__(
     self.client = client
     self.previous_devices: set[str] = set()
 
-
 async def _async_update_data(self) -> dict[str, MyDevice]:
     """Fetch the devices, and remove the ones that are gone."""
     try:
