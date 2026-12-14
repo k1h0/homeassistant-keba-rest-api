@@ -3,7 +3,11 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryError,
+    ConfigEntryNotReady,
+)
 
 from custom_components.integration_keba_rest_api import (
     async_reload_entry,
@@ -13,6 +17,7 @@ from custom_components.integration_keba_rest_api import (
 )
 from custom_components.integration_keba_rest_api.api import (
     KebaRestIntegrationApiClientAuthenticationError,
+    KebaRestIntegrationApiClientCommunicationError,
     KebaRestIntegrationApiClientError,
 )
 
@@ -206,9 +211,11 @@ async def test_setup_entry_login_auth_failed(hass, mock_config_entry, mock_api) 
 
 
 async def test_setup_entry_login_error(hass, mock_config_entry, mock_api) -> None:
-    """Test general login failures return false."""
+    """Test communication login failures trigger setup retry."""
     mock_config_entry.add_to_hass(hass)
-    mock_api.async_login_jwt.side_effect = KebaRestIntegrationApiClientError("down")
+    mock_api.async_login_jwt.side_effect = (
+        KebaRestIntegrationApiClientCommunicationError("down")
+    )
     wallbox_coordinator = MagicMock()
     update_coordinator = MagicMock()
     with (
@@ -228,8 +235,37 @@ async def test_setup_entry_login_error(hass, mock_config_entry, mock_api) -> Non
             "custom_components.integration_keba_rest_api.KebaUpdateCoordinator",
             return_value=update_coordinator,
         ),
+        pytest.raises(ConfigEntryNotReady),
     ):
-        assert await async_setup_entry(hass, mock_config_entry) is False
+        await async_setup_entry(hass, mock_config_entry)
+
+
+async def test_setup_entry_login_general_error(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """Test unknown login failures are non-retrying setup errors."""
+    mock_config_entry.add_to_hass(hass)
+    mock_api.async_login_jwt.side_effect = KebaRestIntegrationApiClientError("failed")
+    with (
+        patch(
+            "custom_components.integration_keba_rest_api.async_get_loaded_integration",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.KebaRestIntegrationApiClient",
+            return_value=mock_api,
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.KebaDataUpdateCoordinator",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.KebaUpdateCoordinator",
+            return_value=MagicMock(),
+        ),
+        pytest.raises(ConfigEntryError),
+    ):
+        await async_setup_entry(hass, mock_config_entry)
 
 
 async def test_setup_entry_refresh_and_relogin_auth_failed(
@@ -272,13 +308,15 @@ async def test_setup_entry_refresh_and_relogin_auth_failed(
 
 
 async def test_setup_entry_refresh_error(hass, mock_config_entry, mock_api) -> None:
-    """Test a general refresh error stops setup."""
+    """Test a communication refresh error triggers setup retry."""
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
         mock_config_entry,
         data={**mock_config_entry.data, "refreshToken": "expired"},
     )
-    mock_api.async_refresh_jwt.side_effect = KebaRestIntegrationApiClientError("down")
+    mock_api.async_refresh_jwt.side_effect = (
+        KebaRestIntegrationApiClientCommunicationError("down")
+    )
     with (
         patch(
             "custom_components.integration_keba_rest_api.async_get_loaded_integration",
@@ -296,14 +334,15 @@ async def test_setup_entry_refresh_error(hass, mock_config_entry, mock_api) -> N
             "custom_components.integration_keba_rest_api.KebaUpdateCoordinator",
             return_value=MagicMock(),
         ),
+        pytest.raises(ConfigEntryNotReady),
     ):
-        assert await async_setup_entry(hass, mock_config_entry) is False
+        await async_setup_entry(hass, mock_config_entry)
 
 
 async def test_setup_entry_fallback_login_error(
     hass, mock_config_entry, mock_api
 ) -> None:
-    """Test refresh fallback login communication error stops setup."""
+    """Test refresh fallback communication error triggers setup retry."""
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
         mock_config_entry,
@@ -312,7 +351,9 @@ async def test_setup_entry_fallback_login_error(
     mock_api.async_refresh_jwt.side_effect = (
         KebaRestIntegrationApiClientAuthenticationError("expired")
     )
-    mock_api.async_login_jwt.side_effect = KebaRestIntegrationApiClientError("down")
+    mock_api.async_login_jwt.side_effect = (
+        KebaRestIntegrationApiClientCommunicationError("down")
+    )
     with (
         patch(
             "custom_components.integration_keba_rest_api.async_get_loaded_integration",
@@ -330,8 +371,9 @@ async def test_setup_entry_fallback_login_error(
             "custom_components.integration_keba_rest_api.KebaUpdateCoordinator",
             return_value=MagicMock(),
         ),
+        pytest.raises(ConfigEntryNotReady),
     ):
-        assert await async_setup_entry(hass, mock_config_entry) is False
+        await async_setup_entry(hass, mock_config_entry)
 
 
 async def test_setup_entry_login_without_refresh_token(
