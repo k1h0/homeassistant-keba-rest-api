@@ -39,6 +39,8 @@ def make_update_entity(hass, mock_config_entry, mock_api) -> KebaFirmwareUpdateE
 def test_update_properties(hass, mock_config_entry, mock_api) -> None:
     """Test update entity properties and features."""
     entity = make_update_entity(hass, mock_config_entry, mock_api)
+    assert entity.has_entity_name is True
+    assert entity.name is None
     assert entity.installed_version == "1.2.3"
     assert entity.latest_version == "1.3.0"
     assert entity.release_summary

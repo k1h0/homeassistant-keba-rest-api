@@ -46,8 +46,8 @@ rules:
     status: done
     comment: "Evidence: sensor.py, binary_sensor.py, and button.py derive IDs from wallbox serial plus metric/action; update.py uses entry ID plus firmware_update. Tests exercise platform entity setup."
   has-entity-name:
-    status: todo
-    comment: "Evidence: button.py:68 and update.py:76 set _attr_has_entity_name=True; sensor.py:151-202 and binary_sensor.py:76-96 use explicit _attr_name values and set no has_entity_name flag."
+    status: done
+    comment: "Evidence: entity.py sets _attr_has_entity_name=True for all coordinator entities. Sensor and binary sensor names no longer repeat the wallbox name, and the firmware update entity uses the device name. test_platforms.py and test_update.py verify entity naming."
   runtime-data:
     status: done
     comment: "Evidence: __init__.py stores KebaRestIntegrationData(client, coordinator, update_coordinator) in entry.runtime_data; data.py defines typed KebaRestIntegrationConfigEntry."

@@ -81,6 +81,29 @@ def test_binary_sensor_values(hass, mock_config_entry, wallbox_detail) -> None:
     assert sensor.extra_state_attributes == {}
 
 
+def test_entities_use_device_names(hass, mock_config_entry, wallbox_detail) -> None:
+    """Test entity names describe the entity, not repeat the device name."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    sensor = WallboxSensor(coordinator, "123456", "state", "State")
+    from custom_components.integration_keba_rest_api.binary_sensor import (
+        BINARY_SENSOR_DEFINITIONS,
+    )
+
+    binary_sensor = WallboxBinarySensor(
+        coordinator,
+        "123456",
+        "vehiclePlugged",
+        BINARY_SENSOR_DEFINITIONS["vehiclePlugged"],
+    )
+    button = WallboxActionButton(coordinator, "123456", action="fetch_data")
+
+    assert sensor.has_entity_name is True
+    assert sensor.name == "State"
+    assert binary_sensor.has_entity_name is True
+    assert binary_sensor.name == "Vehicle Plugged In"
+    assert button.has_entity_name is True
+
+
 async def test_buttons(hass, mock_config_entry, wallbox_detail, mock_api) -> None:
     """Test fetch, start, and stop button actions."""
     coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)

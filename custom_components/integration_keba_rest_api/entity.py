@@ -13,6 +13,7 @@ from .coordinator import KebaDataUpdateCoordinator
 class KebaRestIntegrationEntity(CoordinatorEntity[KebaDataUpdateCoordinator]):
     """KebaEntity class."""
 
+    _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
 
     def __init__(self, coordinator: KebaDataUpdateCoordinator) -> None:

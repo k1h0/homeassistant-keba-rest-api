@@ -74,7 +74,7 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
 
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_has_entity_name = True
-    _attr_name = "Firmware"
+    _attr_name = None
 
     def __init__(self, coordinator: KebaUpdateCoordinator) -> None:
         """Initialize the firmware update entity."""

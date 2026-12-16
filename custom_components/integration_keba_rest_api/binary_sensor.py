@@ -89,7 +89,7 @@ class WallboxBinarySensor(KebaRestIntegrationEntity, BinarySensorEntity):
         self.serial = serial
         self.key = key
         self.entity_description = entity_description
-        self._attr_name = f"Wallbox {serial} {entity_description.name}"
+        self._attr_name = str(entity_description.name)
         self._attr_unique_id = f"wallbox_{serial}_{key}"
 
         # Expose wallbox as its own device

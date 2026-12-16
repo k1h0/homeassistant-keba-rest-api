@@ -65,8 +65,6 @@ async def async_setup_entry(
 class WallboxActionButton(KebaRestIntegrationEntity, ButtonEntity):
     """Action button bound to a specific wallbox."""
 
-    _attr_has_entity_name = True
-
     def __init__(
         self,
         coordinator: KebaDataUpdateCoordinator,

@@ -43,7 +43,7 @@ ENTITY_DESCRIPTIONS = (
 SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
     "state": SensorEntityDescription(
         key="state",
-        name="State of Wallbox",
+        name="State",
     ),
     "maxPhases": SensorEntityDescription(
         key="maxPhases",
@@ -178,7 +178,7 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
         super().__init__(coordinator)
         self.serial = serial
         self.key = key
-        self._attr_name = f"Wallbox {serial} {name}"
+        self._attr_name = name
         self._attr_unique_id = f"wallbox_{serial}_{key}"
 
         # Apply device-specific metadata from our definitions when available
