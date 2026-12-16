@@ -1,7 +1,15 @@
 # Keba Rest-API Integration for Home Assistant
 
-Home Assistant Custom Integration zur Anbindung einer Keba Wallbox ueber die
-offizielle REST-API.
+KEBA ist ein international taetiges Technologieunternehmen und bietet unter
+anderem Wallboxen der Produktfamilie KeContact an ([KEBA](https://www.keba.com/en/home)).
+Diese Custom-Integration verbindet eine KEBA-Wallbox ueber ihre REST-API mit
+Home Assistant, liest Statusdaten aus und ermoeglicht Start und Stopp von
+Ladevorgaengen sowie Portal-Firmwareupdates, sofern die Wallbox diese
+unterstuetzt.
+
+**Hinweis:** Diese Integration ist ein unabhaengiges Community-Projekt. Sie
+wird nicht von KEBA entwickelt oder unterstuetzt; zwischen KEBA und dem
+Entwickler dieser Integration besteht keinerlei Beziehung.
 
 ## Why?
 
@@ -31,6 +39,20 @@ erkennbare Versionsnummer enthaelt. Die vollstaendige Beschreibung wird als
 Release Notes angezeigt. Lokale `.keb`-Uploads und das automatische Entfernen
 von Update-Locks werden derzeit nicht unterstuetzt.
 
+### Aktionen
+
+Die Integration stellt folgende Home-Assistant-Aktionen bereit:
+
+| Aktion | Beschreibung | Pflichtfeld |
+| -- | -- | -- |
+| `integration_keba_rest_api.fetch_data` | Ruft die Daten der ausgewaehlten Wallbox sofort erneut ab. | `device_id`: die KEBA-Wallbox, deren Daten aktualisiert werden sollen. |
+| `integration_keba_rest_api.start_charging` | Fordert die ausgewaehlte Wallbox zum Starten des Ladevorgangs auf und aktualisiert anschliessend ihre Daten. | `device_id`: die KEBA-Wallbox, an der der Ladevorgang gestartet werden soll. |
+| `integration_keba_rest_api.stop_charging` | Fordert die ausgewaehlte Wallbox zum Stoppen des Ladevorgangs auf und aktualisiert anschliessend ihre Daten. | `device_id`: die KEBA-Wallbox, an der der Ladevorgang gestoppt werden soll. |
+
+Waehle bei jeder Aktion ein Geraet dieser Integration als Ziel aus. Die
+Aktionen verwenden die Wallbox als Geraeteziel; eine Seriennummer muss nicht
+manuell angegeben werden.
+
 ### Projektstruktur (Auszug)
 
 Datei/Ordner | Zweck
@@ -41,7 +63,16 @@ Datei/Ordner | Zweck
 `config/` | Lokale Testkonfiguration fuer Entwicklung
 `scripts/` | Hilfsskripte fuer Setup, Entwicklung und Linting
 
-## How?
+## Installation
+
+### Voraussetzungen
+
+1. Home Assistant 2026.12.2 oder neuer.
+2. Die KEBA-Wallbox muss von Home Assistant aus unter
+   `https://<host-oder-ip>:8443` erreichbar sein. Halte die URL, den
+   Benutzernamen und das Passwort fuer die Einrichtung bereit.
+3. Fuer die HACS-Installation muss HACS bereits installiert sein. Fuer die
+   manuelle Installation ist HACS nicht erforderlich.
 
 ### Installation (HACS)
 
@@ -70,6 +101,23 @@ Datei/Ordner | Zweck
 Hinweis:
 Falls ein selbstsigniertes Zertifikat genutzt wird, versucht der Client bei
 Zertifikatsfehlern einmalig einen Fallback ohne SSL-Verifikation.
+
+## Integration entfernen
+
+1. Entferne in Home Assistant unter **Einstellungen > Geraete & Dienste** den
+   Konfigurationseintrag **Keba Rest-API Integration**.
+2. Entferne danach die Integrationsdateien:
+   - Bei einer HACS-Installation: Oeffne in HACS die Integration und waehle
+     **Entfernen**.
+   - Bei einer manuellen Installation: Loesche den Ordner
+     `custom_components/integration_keba_rest_api` aus deinem Home-Assistant-
+     Konfigurationsverzeichnis.
+3. Starte Home Assistant neu.
+
+Das Entfernen des Konfigurationseintrags loescht die in Home Assistant
+gespeicherten Verbindungsdaten. Eine weitere Bereinigung an der Wallbox oder
+bei KEBA ist nicht erforderlich. Wenn du das Custom Repository nur fuer diese
+Integration zu HACS hinzugefuegt hast, kannst du es dort ebenfalls entfernen.
 
 ## Next steps
 

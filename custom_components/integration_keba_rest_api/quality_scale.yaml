@@ -7,8 +7,8 @@ rules:
     status: done
     comment: "Evidence: async_setup_entry sets the wallbox coordinator to a fixed 60-second interval for timely status updates without excessive polling; the options flow has no polling field. test_init.py verifies this interval and the separate hourly update interval."
   brands:
-    status: todo
-    comment: "Evidence: local assets exist at custom_components/integration_keba_rest_api/brand/icon.png and logo.png, but no evidence is present that the assets are registered in the Home Assistant brands repository."
+    status: done
+    comment: "Evidence: custom integrations now ship assets in their own brand/ folder (Home Assistant Brands README); icon.png is a 256x256 PNG and logo.png is a landscape PNG with a 256-pixel shortest side, meeting the image specifications. hacs.json requires Home Assistant 2026.12.2."
   common-modules:
     status: done
     comment: "Evidence: KebaDataUpdateCoordinator/KebaUpdateCoordinator are in coordinator.py and KebaRestIntegrationEntity is in entity.py."
@@ -22,20 +22,20 @@ rules:
     status: exempt
     comment: "Exemption evidence: manifest.json declares no requirements/package dependency; api.py uses Home Assistant-provided aiohttp."
   docs-actions:
-    status: todo
-    comment: "Evidence: services.yaml defines fetch_data, start_charging, and stop_charging; README.md only gives a general start/stop description and no action schema/target documentation."
+    status: done
+    comment: "Evidence: README.md documents all three registered actions, their behavior, and the required device_id wallbox target. The manifest links to the custom integration's own documentation."
   docs-conditions:
     status: exempt
     comment: "Exemption evidence: repository search finds no conditions.py or condition registration."
   docs-high-level-description:
-    status: todo
-    comment: "Evidence: README.md has Why and What sections describing KEBA wallboxes, but no home-assistant.io integration-page PR or equivalent official integration documentation is present."
+    status: done
+    comment: "Evidence: README.md opens with a description of KEBA, its KeContact wallboxes, and the integration's capabilities, with a link to KEBA's official website. The manifest links custom integration users to this repository's documentation."
   docs-installation-instructions:
-    status: todo
-    comment: "Evidence: README.md documents HACS, manual installation, and setup steps. The rule requires a home-assistant.io integration page; no such page artifact is in this repository."
+    status: done
+    comment: "Evidence: README.md lists prerequisites (minimum Home Assistant version, reachable wallbox API, and HACS when selected) and provides step-by-step HACS, manual installation, and config-flow setup instructions. The manifest links custom integration users to this documentation."
   docs-removal-instructions:
-    status: todo
-    comment: "Evidence: README.md's How section ends after setup and contains no removal steps for Home Assistant or HACS."
+    status: done
+    comment: "Evidence: README.md explains how to remove the config entry, uninstall files through HACS or manually, restart Home Assistant, and notes that no additional KEBA-side cleanup is needed."
   docs-triggers:
     status: exempt
     comment: "Exemption evidence: repository search finds no triggers.py or trigger registration."
