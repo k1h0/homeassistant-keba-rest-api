@@ -62,6 +62,7 @@ async def test_refresh_requires_token_and_access() -> None:
     ("method", "args"),
     [
         ("async_get_all_wallboxes", ()),
+        ("async_get_device_serial_number", ()),
         ("async_get_wallbox", ("123456",)),
         ("async_set_wallbox_start_charging", ("123456",)),
         ("async_set_wallbox_stop_charging", ("123456",)),
@@ -87,6 +88,21 @@ async def test_package_version_requires_string() -> None:
     client, _session = make_client()
     client._api_wrapper = AsyncMock(return_value={"version": "1"})
     assert await client.async_get_package_version() is None
+
+
+async def test_device_serial_number_response() -> None:
+    """Test the API device serial endpoint handles valid and invalid data."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=" 19326885\n")
+    assert await client.async_get_device_serial_number() == "19326885"
+    client._api_wrapper.assert_awaited_once_with(
+        method="get",
+        url="https://wallbox.example/serialnumber",
+        include_auth=False,
+    )
+
+    client._api_wrapper = AsyncMock(return_value={"serialNumber": "19326885"})
+    assert await client.async_get_device_serial_number() is None
 
 
 async def test_decode_response_variants() -> None:

@@ -80,6 +80,17 @@ class KebaRestIntegrationApiClient:
             url=self._url + "/v2/wallboxes",
         )
 
+    async def async_get_device_serial_number(self) -> str | None:
+        """Return the serial number of the device serving this API."""
+        response = await self._api_wrapper(
+            method="get",
+            url=self._url + "/serialnumber",
+            include_auth=False,
+        )
+        if isinstance(response, str):
+            return response.strip() or None
+        return None
+
     async def async_get_wallbox(self, serial_number: str) -> Any:
         """
         Get complete wallbox information from the API using the access token.

@@ -10,6 +10,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from slugify import slugify
 
 from .api import (
     KebaRestIntegrationApiClient,
@@ -33,12 +34,14 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         _errors = {}
         if user_input is not None:
             try:
-                tokens, wallbox_serial = await self._test_credentials(
-                    url=user_input[CONF_URL],
-                    username=user_input[CONF_USERNAME],
-                    password=user_input[CONF_PASSWORD],
-                    identify_wallbox=True,
-                )  # type: ignore[arg-type]
+                tokens, api_device_serial, wallbox_serials = (
+                    await self._test_credentials(
+                        url=user_input[CONF_URL],
+                        username=user_input[CONF_USERNAME],
+                        password=user_input[CONF_PASSWORD],
+                        identify_api_device=True,
+                    )
+                )
             except KebaRestIntegrationApiClientAuthenticationError as exception:
                 LOGGER.warning(exception)
                 _errors["base"] = "auth"
@@ -49,14 +52,21 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 LOGGER.exception(exception)
                 _errors["base"] = "unknown"
             else:
-                if wallbox_serial is None:
-                    _errors["base"] = "no_wallboxes"
+                if api_device_serial is None:
+                    _errors["base"] = "no_serial_number"
                 else:
-                    # Preserve duplicate protection for entries created before
-                    # the unique ID changed from URL to wallbox serial.
                     self._async_abort_entries_match({CONF_URL: user_input[CONF_URL]})
+                    legacy_unique_ids = {slugify(user_input[CONF_URL])} | {
+                        f"wallbox_{serial}" for serial in wallbox_serials
+                    }
+                    if any(
+                        entry.unique_id in legacy_unique_ids
+                        for entry in self._async_current_entries()
+                    ):
+                        return self.async_abort(reason="already_configured")
+
                     await self.async_set_unique_id(
-                        unique_id=f"wallbox_{wallbox_serial}"
+                        unique_id=f"api_device_{api_device_serial}"
                     )
                     self._abort_if_unique_id_configured()
 
@@ -118,10 +128,12 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             try:
-                tokens, _wallbox_serial = await self._test_credentials(
-                    url=self._reauth_entry[CONF_URL],
-                    username=self._reauth_entry[CONF_USERNAME],
-                    password=user_input[CONF_PASSWORD],
+                tokens, _api_device_serial, _wallbox_serials = (
+                    await self._test_credentials(
+                        url=self._reauth_entry[CONF_URL],
+                        username=self._reauth_entry[CONF_USERNAME],
+                        password=user_input[CONF_PASSWORD],
+                    )
                 )
             except KebaRestIntegrationApiClientAuthenticationError as exception:
                 LOGGER.warning(exception)
@@ -167,9 +179,9 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         username: str,
         password: str,
         *,
-        identify_wallbox: bool = False,
-    ) -> tuple[dict[str, Any], str | None]:
-        """Validate credentials and optionally return a stable wallbox identity."""
+        identify_api_device: bool = False,
+    ) -> tuple[dict[str, Any], str | None, set[str]]:
+        """Validate credentials and optionally return the API device identity."""
         client = KebaRestIntegrationApiClient(
             url=url,
             username=username,
@@ -177,25 +189,26 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             session=async_create_clientsession(self.hass),
         )
         tokens = await client.async_login_jwt(username=username, password=password)
-        if not identify_wallbox:
-            return tokens, None
+        if not identify_api_device:
+            return tokens, None, set()
+
+        api_device_serial = await client.async_get_device_serial_number()
+        if api_device_serial is None:
+            return tokens, None, set()
 
         response = await client.async_get_all_wallboxes()
         wallboxes = response.get("wallboxes") if isinstance(response, dict) else None
         if not isinstance(wallboxes, list):
-            return tokens, None
+            return tokens, api_device_serial, set()
 
-        # Sorting makes the entry identity independent of API response order.
-        serials = sorted(
-            {
-                serial.strip()
-                for wallbox in wallboxes
-                if isinstance(wallbox, dict)
-                and isinstance((serial := wallbox.get("serialNumber")), str)
-                and serial.strip()
-            }
-        )
-        return tokens, serials[0] if serials else None
+        serials = {
+            serial.strip()
+            for wallbox in wallboxes
+            if isinstance(wallbox, dict)
+            and isinstance((serial := wallbox.get("serialNumber")), str)
+            and serial.strip()
+        }
+        return tokens, api_device_serial, serials
 
     @staticmethod
     def async_get_options_flow(

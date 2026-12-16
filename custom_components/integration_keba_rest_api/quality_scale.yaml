@@ -59,7 +59,7 @@ rules:
     comment: "Evidence: __init__.py maps authentication failures to ConfigEntryAuthFailed, communication failures to ConfigEntryNotReady, and unknown API failures to ConfigEntryError; setup also awaits the wallbox coordinator first refresh. test_init.py covers auth, communication retry, and general setup error branches."
   unique-config-entry:
     status: done
-    comment: "Evidence: config_flow.py authenticates, reads the v2 wallbox list, and uses the lexically first stable wallbox serial as the config entry unique ID; it also aborts existing URL-based entries for migration compatibility. test_config_flow.py verifies serial-based duplicates across changed URLs, legacy URL duplicates, and the missing-serial error."
+    comment: "Evidence: config_flow.py uses the device serial returned by GET /serialnumber as the config entry unique ID, independent of the wallbox list; test_config_flow.py covers duplicate API-device IDs, legacy URL/wallbox IDs, and missing API serials."
 
   # Silver
   action-exceptions:

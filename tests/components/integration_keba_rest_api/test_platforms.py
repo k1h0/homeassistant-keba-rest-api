@@ -14,6 +14,7 @@ from custom_components.integration_keba_rest_api.button import WallboxActionButt
 from custom_components.integration_keba_rest_api.button import (
     async_setup_entry as async_setup_buttons,
 )
+from custom_components.integration_keba_rest_api.const import DOMAIN
 from custom_components.integration_keba_rest_api.sensor import (
     WallboxSensor,
     _safe_mul,
@@ -102,6 +103,18 @@ def test_entities_use_device_names(hass, mock_config_entry, wallbox_detail) -> N
     assert binary_sensor.has_entity_name is True
     assert binary_sensor.name == "Vehicle Plugged In"
     assert button.has_entity_name is True
+
+
+def test_wallboxes_have_distinct_device_identifiers(
+    hass, mock_config_entry, wallbox_detail
+) -> None:
+    """Test each wallbox has only its own stable serial as device identifier."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    first = WallboxSensor(coordinator, "123456", "state", "State")
+    second = WallboxSensor(coordinator, "654321", "state", "State")
+
+    assert first._attr_device_info.identifiers == {(DOMAIN, "123456")}
+    assert second._attr_device_info.identifiers == {(DOMAIN, "654321")}
 
 
 async def test_buttons(hass, mock_config_entry, wallbox_detail, mock_api) -> None:
