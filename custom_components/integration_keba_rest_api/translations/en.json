@@ -52,15 +52,33 @@
     "services": {
         "fetch_data": {
             "name": "Fetch data",
-            "description": "Refresh data for the selected wallbox."
+            "description": "Refresh data for the selected wallbox.",
+            "fields": {
+                "device_id": {
+                    "name": "Wallbox",
+                    "description": "The wallbox to refresh."
+                }
+            }
         },
         "start_charging": {
             "name": "Start charging",
-            "description": "Start charging for the selected wallbox."
+            "description": "Start charging for the selected wallbox.",
+            "fields": {
+                "device_id": {
+                    "name": "Wallbox",
+                    "description": "The wallbox to start charging."
+                }
+            }
         },
         "stop_charging": {
             "name": "Stop charging",
-            "description": "Stop charging for the selected wallbox."
+            "description": "Stop charging for the selected wallbox.",
+            "fields": {
+                "device_id": {
+                    "name": "Wallbox",
+                    "description": "The wallbox to stop charging."
+                }
+            }
         }
     },
     "entity": {

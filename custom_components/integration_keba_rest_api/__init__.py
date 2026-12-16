@@ -17,6 +17,7 @@ from homeassistant.exceptions import (
     ConfigEntryError,
     ConfigEntryNotReady,
 )
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_loaded_integration
 
@@ -44,6 +45,8 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.UPDATE,
 ]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 def _raise_setup_error(exc: KebaRestIntegrationApiClientError) -> NoReturn:

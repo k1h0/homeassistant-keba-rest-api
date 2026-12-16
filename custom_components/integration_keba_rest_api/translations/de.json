@@ -52,15 +52,33 @@
     "services": {
         "fetch_data": {
             "name": "Daten abrufen",
-            "description": "Aktualisiert die Daten fuer die ausgewaehlte Wallbox."
+            "description": "Aktualisiert die Daten fuer die ausgewaehlte Wallbox.",
+            "fields": {
+                "device_id": {
+                    "name": "Wallbox",
+                    "description": "Die Wallbox, deren Daten aktualisiert werden."
+                }
+            }
         },
         "start_charging": {
             "name": "Ladevorgang starten",
-            "description": "Startet den Ladevorgang fuer die ausgewaehlte Wallbox."
+            "description": "Startet den Ladevorgang fuer die ausgewaehlte Wallbox.",
+            "fields": {
+                "device_id": {
+                    "name": "Wallbox",
+                    "description": "Die Wallbox, an der der Ladevorgang gestartet wird."
+                }
+            }
         },
         "stop_charging": {
             "name": "Ladevorgang stoppen",
-            "description": "Stoppt den Ladevorgang fuer die ausgewaehlte Wallbox."
+            "description": "Stoppt den Ladevorgang fuer die ausgewaehlte Wallbox.",
+            "fields": {
+                "device_id": {
+                    "name": "Wallbox",
+                    "description": "Die Wallbox, an der der Ladevorgang gestoppt wird."
+                }
+            }
         }
     },
     "entity": {
