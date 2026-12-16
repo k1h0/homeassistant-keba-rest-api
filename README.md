@@ -71,15 +71,21 @@ Datei/Ordner | Zweck
 2. Die KEBA-Wallbox muss von Home Assistant aus unter
    `https://<host-oder-ip>:8443` erreichbar sein. Halte die URL, den
    Benutzernamen und das Passwort fuer die Einrichtung bereit.
-3. Fuer die HACS-Installation muss HACS bereits installiert sein. Fuer die
-   manuelle Installation ist HACS nicht erforderlich.
 
-### Installation (HACS)
+### Installation (Marketplace)
 
-1. HACS in Home Assistant oeffnen.
-1. Custom Repository hinzufuegen: `https://github.com/k1h0/homeassistant-keba-rest-api`
-1. Kategorie `Integration` auswaehlen und Installation starten.
-1. Home Assistant neu starten.
+Der Marketplace ist unter **Einstellungen > Marketplace** verfuegbar.
+
+1. Marketplace in Home Assistant oeffnen.
+1. Nach **Keba Rest-API Integration** suchen.
+1. Die Integration auswaehlen und **Herunterladen** bzw. **Installieren** starten.
+1. Wenn die Integration noch nicht im Katalog erscheint, den nachstehenden
+   Repository-Link in der Marketplace-Oberflaeche verwenden.
+
+[![Repository im Home-Assistant-Marketplace oeffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=k1h0&repository=homeassistant-keba-rest-api&category=integration)
+
+Bei dem Link werden weitere Einstellungen fuer die Nutzung des Repositories
+angezeigt, falls es noch nicht im Katalog enthalten ist.
 
 ### Installation (manuell)
 
@@ -107,8 +113,8 @@ Zertifikatsfehlern einmalig einen Fallback ohne SSL-Verifikation.
 1. Entferne in Home Assistant unter **Einstellungen > Geraete & Dienste** den
    Konfigurationseintrag **Keba Rest-API Integration**.
 2. Entferne danach die Integrationsdateien:
-   - Bei einer HACS-Installation: Oeffne in HACS die Integration und waehle
-     **Entfernen**.
+   - Bei einer Marketplace-Installation: Oeffne die Integration im Marketplace
+     und waehle **Entfernen**.
    - Bei einer manuellen Installation: Loesche den Ordner
      `custom_components/integration_keba_rest_api` aus deinem Home-Assistant-
      Konfigurationsverzeichnis.
@@ -117,11 +123,6 @@ Zertifikatsfehlern einmalig einen Fallback ohne SSL-Verifikation.
 Das Entfernen des Konfigurationseintrags loescht die in Home Assistant
 gespeicherten Verbindungsdaten. Eine weitere Bereinigung an der Wallbox oder
 bei KEBA ist nicht erforderlich. Wenn du das Custom Repository nur fuer diese
-Integration zu HACS hinzugefuegt hast, kannst du es dort ebenfalls entfernen.
+Integration zum Marketplace hinzugefuegt hast, kannst du es dort ebenfalls
+entfernen.
 
-## Next steps
-
-- Optionen in der Integration pruefen (z. B. Confirm-Timeout).
-- Entitaeten im Dashboard einbinden und Automationen erstellen.
-- Bei Problemen Logs in Home Assistant pruefen und ein Issue erstellen:
-  https://github.com/k1h0/homeassistant-keba-rest-api/issues
