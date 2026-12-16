@@ -29,6 +29,7 @@
         "error": {
             "auth": "Der Benutzername oder das Passwort ist falsch.",
             "connection": "Verbindung zur Wallbox nicht moeglich.",
+            "no_wallboxes": "Unter dieser URL wurden keine Wallboxen mit Seriennummer gefunden.",
             "unknown": "Ein unbekannter Fehler ist aufgetreten."
         },
         "abort": {

@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
-from slugify import slugify
 
 from .api import (
     KebaRestIntegrationApiClient,
@@ -32,10 +33,11 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         _errors = {}
         if user_input is not None:
             try:
-                tokens = await self._test_credentials(
+                tokens, wallbox_serial = await self._test_credentials(
                     url=user_input[CONF_URL],
                     username=user_input[CONF_USERNAME],
                     password=user_input[CONF_PASSWORD],
+                    identify_wallbox=True,
                 )  # type: ignore[arg-type]
             except KebaRestIntegrationApiClientAuthenticationError as exception:
                 LOGGER.warning(exception)
@@ -47,25 +49,28 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 LOGGER.exception(exception)
                 _errors["base"] = "unknown"
             else:
-                await self.async_set_unique_id(
-                    ## Do NOT use this in production code
-                    ## The unique_id should never be something that can change
-                    ## https://developers.home-assistant.io/docs/config_entries_config_flow_handler#unique-ids
-                    unique_id=slugify(user_input[CONF_URL])
-                )
-                self._abort_if_unique_id_configured()
+                if wallbox_serial is None:
+                    _errors["base"] = "no_wallboxes"
+                else:
+                    # Preserve duplicate protection for entries created before
+                    # the unique ID changed from URL to wallbox serial.
+                    self._async_abort_entries_match({CONF_URL: user_input[CONF_URL]})
+                    await self.async_set_unique_id(
+                        unique_id=f"wallbox_{wallbox_serial}"
+                    )
+                    self._abort_if_unique_id_configured()
 
-                entry_data = {
-                    CONF_URL: user_input[CONF_URL],
-                    CONF_USERNAME: user_input[CONF_USERNAME],
-                    CONF_PASSWORD: user_input[CONF_PASSWORD],
-                    "refreshToken": tokens.get("refreshToken"),
-                }
+                    entry_data = {
+                        CONF_URL: user_input[CONF_URL],
+                        CONF_USERNAME: user_input[CONF_USERNAME],
+                        CONF_PASSWORD: user_input[CONF_PASSWORD],
+                        "refreshToken": tokens.get("refreshToken"),
+                    }
 
-                return self.async_create_entry(
-                    title=user_input[CONF_URL],
-                    data=entry_data,
-                )
+                    return self.async_create_entry(
+                        title=user_input[CONF_URL],
+                        data=entry_data,
+                    )
 
         return self.async_show_form(
             step_id="user",
@@ -113,7 +118,7 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             try:
-                tokens = await self._test_credentials(
+                tokens, _wallbox_serial = await self._test_credentials(
                     url=self._reauth_entry[CONF_URL],
                     username=self._reauth_entry[CONF_USERNAME],
                     password=user_input[CONF_PASSWORD],
@@ -131,7 +136,7 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 # Update the existing config entry with the new password
                 # and refresh token
                 for entry in self._async_current_entries():
-                    if entry.unique_id == slugify(self._reauth_entry[CONF_URL]):
+                    if entry.data.get(CONF_URL) == self._reauth_entry[CONF_URL]:
                         new_data = {
                             **entry.data,
                             CONF_PASSWORD: user_input[CONF_PASSWORD],
@@ -156,16 +161,41 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def _test_credentials(self, url: str, username: str, password: str) -> dict:
-        """Validate credentials by logging in with JWT and return tokens."""
+    async def _test_credentials(
+        self,
+        url: str,
+        username: str,
+        password: str,
+        *,
+        identify_wallbox: bool = False,
+    ) -> tuple[dict[str, Any], str | None]:
+        """Validate credentials and optionally return a stable wallbox identity."""
         client = KebaRestIntegrationApiClient(
             url=url,
             username=username,
             password=password,
             session=async_create_clientsession(self.hass),
         )
-        # Attempt JWT login to verify credentials and return tokens
-        return await client.async_login_jwt(username=username, password=password)
+        tokens = await client.async_login_jwt(username=username, password=password)
+        if not identify_wallbox:
+            return tokens, None
+
+        response = await client.async_get_all_wallboxes()
+        wallboxes = response.get("wallboxes") if isinstance(response, dict) else None
+        if not isinstance(wallboxes, list):
+            return tokens, None
+
+        # Sorting makes the entry identity independent of API response order.
+        serials = sorted(
+            {
+                serial.strip()
+                for wallbox in wallboxes
+                if isinstance(wallbox, dict)
+                and isinstance((serial := wallbox.get("serialNumber")), str)
+                and serial.strip()
+            }
+        )
+        return tokens, serials[0] if serials else None
 
     @staticmethod
     def async_get_options_flow(

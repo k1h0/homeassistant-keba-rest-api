@@ -18,6 +18,10 @@ from custom_components.integration_keba_rest_api.api import (
 )
 from custom_components.integration_keba_rest_api.const import DOMAIN
 
+WALLBOX_LIST = {
+    "wallboxes": [{"serialNumber": "654321"}, {"serialNumber": "123456"}]
+}
+
 
 def test_config_flow_strings_cover_all_fields() -> None:
     """Test that config and options fields have labels and descriptions."""
@@ -40,6 +44,17 @@ def test_config_flow_strings_cover_all_fields() -> None:
     options_step = strings["options"]["step"]["init"]
     assert set(options_step["data"]) == set(options_step["data_description"])
     assert set(options_step["data"]) == {"confirm_timeout"}
+    assert "no_wallboxes" in strings["config"]["error"]
+    for language in ("en", "de"):
+        translation_path = (
+            Path(__file__).parents[3]
+            / "custom_components"
+            / "integration_keba_rest_api"
+            / "translations"
+            / f"{language}.json"
+        )
+        translations = json.loads(translation_path.read_text(encoding="utf-8"))
+        assert "no_wallboxes" in translations["config"]["error"]
 
 
 async def test_user_flow(hass: HomeAssistant) -> None:
@@ -50,10 +65,17 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    with patch(
-        "custom_components.integration_keba_rest_api.config_flow."
-        "KebaRestIntegrationApiClient.async_login_jwt",
-        return_value={"accessToken": "access", "refreshToken": "refresh"},
+    with (
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_login_jwt",
+            return_value={"accessToken": "access", "refreshToken": "refresh"},
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_get_all_wallboxes",
+            return_value=WALLBOX_LIST,
+        ),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
@@ -66,7 +88,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "https://wallbox.example"
-    assert result["result"].unique_id == "https-wallbox-example"
+    assert result["result"].unique_id == "wallbox_123456"
     assert result["data"]["refreshToken"] == "refresh"
 
 
@@ -103,10 +125,17 @@ async def test_user_flow_errors_and_recovery(
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
 
-    with patch(
-        "custom_components.integration_keba_rest_api.config_flow."
-        "KebaRestIntegrationApiClient.async_login_jwt",
-        return_value={"accessToken": "access", "refreshToken": "refresh"},
+    with (
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_login_jwt",
+            return_value={"accessToken": "access", "refreshToken": "refresh"},
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_get_all_wallboxes",
+            return_value=WALLBOX_LIST,
+        ),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], user_input
@@ -115,10 +144,10 @@ async def test_user_flow_errors_and_recovery(
 
 
 async def test_duplicate_entry(hass: HomeAssistant) -> None:
-    """Test duplicate URL entries are aborted."""
+    """Test duplicate wallbox entries are aborted if the URL has changed."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        unique_id="https-wallbox-example",
+        unique_id="wallbox_123456",
         data={
             CONF_URL: "https://wallbox.example",
             CONF_USERNAME: "admin",
@@ -130,10 +159,58 @@ async def test_duplicate_entry(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    with patch(
-        "custom_components.integration_keba_rest_api.config_flow."
-        "KebaRestIntegrationApiClient.async_login_jwt",
-        return_value={"accessToken": "access", "refreshToken": "refresh"},
+    with (
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_login_jwt",
+            return_value={"accessToken": "access", "refreshToken": "refresh"},
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_get_all_wallboxes",
+            return_value=WALLBOX_LIST,
+        ),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_URL: "https://new-wallbox.example",
+                CONF_USERNAME: "admin",
+                CONF_PASSWORD: "secret",
+            },
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_duplicate_legacy_url_entry(hass: HomeAssistant) -> None:
+    """Test entries with the previous URL-based unique ID remain protected."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="https-wallbox-example",
+        data={
+            CONF_URL: "https://wallbox.example",
+            CONF_USERNAME: "admin",
+            CONF_PASSWORD: "secret",
+        },
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+    with (
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_login_jwt",
+            return_value={"accessToken": "access", "refreshToken": "refresh"},
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_get_all_wallboxes",
+            return_value=WALLBOX_LIST,
+        ),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
@@ -148,11 +225,42 @@ async def test_duplicate_entry(hass: HomeAssistant) -> None:
     assert result["reason"] == "already_configured"
 
 
+async def test_user_flow_requires_wallbox_identity(hass: HomeAssistant) -> None:
+    """Test the flow does not create an entry without a serial number."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+    with (
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_login_jwt",
+            return_value={"accessToken": "access", "refreshToken": "refresh"},
+        ),
+        patch(
+            "custom_components.integration_keba_rest_api.config_flow."
+            "KebaRestIntegrationApiClient.async_get_all_wallboxes",
+            return_value={"wallboxes": []},
+        ),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_URL: "https://wallbox.example",
+                CONF_USERNAME: "admin",
+                CONF_PASSWORD: "secret",
+            },
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "no_wallboxes"}
+
+
 async def test_reauth_flow(hass: HomeAssistant) -> None:
     """Test reauthentication updates the existing entry."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        unique_id="https-wallbox-example",
+        unique_id="wallbox_123456",
         data={
             CONF_URL: "https://wallbox.example",
             CONF_USERNAME: "admin",
@@ -184,7 +292,7 @@ async def test_reauth_flow_errors_and_recovery(hass: HomeAssistant) -> None:
     """Test reauth error branches and recovery."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        unique_id="https-wallbox-example",
+        unique_id="wallbox_123456",
         data={
             CONF_URL: "https://wallbox.example",
             CONF_USERNAME: "admin",

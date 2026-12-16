@@ -58,8 +58,8 @@ rules:
     status: done
     comment: "Evidence: __init__.py maps authentication failures to ConfigEntryAuthFailed, communication failures to ConfigEntryNotReady, and unknown API failures to ConfigEntryError; setup also awaits the wallbox coordinator first refresh. test_init.py covers auth, communication retry, and general setup error branches."
   unique-config-entry:
-    status: todo
-    comment: "Evidence: config_flow.py derives a slugified URL unique ID and aborts duplicates; test_config_flow.py verifies the duplicate case. The URL/host slug is mutable and rule guidance prefers a stable service/wallbox identifier."
+    status: done
+    comment: "Evidence: config_flow.py authenticates, reads the v2 wallbox list, and uses the lexically first stable wallbox serial as the config entry unique ID; it also aborts existing URL-based entries for migration compatibility. test_config_flow.py verifies serial-based duplicates across changed URLs, legacy URL duplicates, and the missing-serial error."
 
   # Silver
   action-exceptions:

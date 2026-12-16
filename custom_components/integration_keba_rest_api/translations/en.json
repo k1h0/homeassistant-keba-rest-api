@@ -29,6 +29,7 @@
         "error": {
             "auth": "The username or password is incorrect.",
             "connection": "Unable to connect to the wallbox.",
+            "no_wallboxes": "No wallboxes with serial numbers were found at this URL.",
             "unknown": "An unknown error occurred."
         },
         "abort": {
