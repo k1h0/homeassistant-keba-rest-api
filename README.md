@@ -1,139 +1,136 @@
-# Keba Rest-API Integration for Home Assistant
+# KEBA REST API Integration for Home Assistant
 
-KEBA ist ein international taetiges Technologieunternehmen und bietet unter
-anderem Wallboxen der Produktfamilie KeContact an ([KEBA](https://www.keba.com/en/home)).
-Diese Custom-Integration verbindet eine KEBA-Wallbox ueber ihre REST-API mit
-Home Assistant, liest Statusdaten aus und ermoeglicht Start und Stopp von
-Ladevorgaengen sowie Portal-Firmwareupdates, sofern die Wallbox diese
-unterstuetzt.
+This custom integration connects KEBA KeContact wallboxes to Home Assistant
+through the KEBA REST API. It retrieves wallbox status and supports charging
+controls and portal firmware updates where available.
 
-**Hinweis:** Diese Integration ist ein unabhaengiges Community-Projekt. Sie
-wird nicht von KEBA entwickelt oder unterstuetzt; zwischen KEBA und dem
-Entwickler dieser Integration besteht keinerlei Beziehung.
+This is an independent community project. It is not developed, endorsed, or
+supported by KEBA, and the project has no affiliation with KEBA.
 
-## Why?
+## Features
 
-Diese Integration ermoeglicht es, eine Keba Wallbox direkt in Home Assistant
-einzubinden, Statusdaten auszulesen und Steuerfunktionen wie Start/Stop von
-Ladevorgaengen zu nutzen.
+- Authenticate with a username and password using JWT login and token refresh.
+- Retrieve the wallbox list and detailed wallbox data.
+- Start and stop charging when permitted by the wallbox.
+- Display and install portal firmware updates as a system-wide update entity,
+  including progress and limited diagnostics from KEBA update logs.
+- Configure the integration through Home Assistant, including reauthentication
+  when credentials expire.
 
-## What?
+## Requirements and supported devices
 
-### API-Endpunkte der Wallbox
+- Home Assistant 2026.12.2 or newer.
+- A KEBA wallbox reachable by Home Assistant at
+  `https://<wallbox-host-or-ip>:8443`.
+- The wallbox API URL, username, and password for setup.
 
-- Basis-URL der Wallbox-API: `https://[URL or IP address of wallbox]:8443`
-- API-Dokumentation der Wallbox: `https://[URL or IP address of wallbox]:8443/docs`
-
-### Funktionsumfang der Integration
-
-- Authentifizierung per Username/Passwort mit JWT Login und Token-Refresh.
-- Abruf aller Wallboxen sowie detaillierter Wallbox-Daten.
-- Steuerung von Ladevorgaengen (Start/Stop), sofern von der Wallbox erlaubt.
-- Anzeige und Installation von Portal-Firmwareupdates als systemweite Update-Entity
-	inklusive Fortschritt und begrenzter Fehlerdiagnose ueber die KEBA-Update-Logs.
-- Home-Assistant-konformer Config Flow mit Reauth-Unterstuetzung.
-
-Firmwareupdates benoetigen die KEBA-Portalunterstuetzung. Die Entity kann eine
-Aktualisierung nur anbieten, wenn die Portalbeschreibung eine eindeutig
-erkennbare Versionsnummer enthaelt. Die vollstaendige Beschreibung wird als
-Release Notes angezeigt. Lokale `.keb`-Uploads und das automatische Entfernen
-von Update-Locks werden derzeit nicht unterstuetzt.
-
-### Aktionen
-
-Die Integration stellt folgende Home-Assistant-Aktionen bereit:
-
-| Aktion | Beschreibung | Pflichtfeld |
-| -- | -- | -- |
-| `integration_keba_rest_api.fetch_data` | Ruft die Daten der ausgewaehlten Wallbox sofort erneut ab. | `device_id`: die KEBA-Wallbox, deren Daten aktualisiert werden sollen. |
-| `integration_keba_rest_api.start_charging` | Fordert die ausgewaehlte Wallbox zum Starten des Ladevorgangs auf und aktualisiert anschliessend ihre Daten. | `device_id`: die KEBA-Wallbox, an der der Ladevorgang gestartet werden soll. |
-| `integration_keba_rest_api.stop_charging` | Fordert die ausgewaehlte Wallbox zum Stoppen des Ladevorgangs auf und aktualisiert anschliessend ihre Daten. | `device_id`: die KEBA-Wallbox, an der der Ladevorgang gestoppt werden soll. |
-
-Waehle bei jeder Aktion ein Geraet dieser Integration als Ziel aus. Die
-Aktionen verwenden die Wallbox als Geraeteziel; eine Seriennummer muss nicht
-manuell angegeben werden.
-
-### Projektstruktur (Auszug)
-
-Datei/Ordner | Zweck
--- | --
-`custom_components/integration_keba_rest_api/` | Kern der Integration (API-Client, Entities, Coordinator, Services, Config Flow)
-`custom_components/integration_keba_rest_api/services.yaml` | Service-Beschreibungen fuer Home Assistant
-`custom_components/integration_keba_rest_api/translations/` | Uebersetzungen (u. a. Deutsch/Englisch)
-`config/` | Lokale Testkonfiguration fuer Entwicklung
-`scripts/` | Hilfsskripte fuer Setup, Entwicklung und Linting
+The integration supports KEBA wallboxes that expose the required REST API.
+Firmware update availability depends on KEBA portal support and the update
+description containing a recognizable version number.
 
 ## Installation
 
-### Voraussetzungen
+### Home Assistant Marketplace
 
-1. Home Assistant 2026.12.2 oder neuer.
-2. Die KEBA-Wallbox muss von Home Assistant aus unter
-   `https://<host-oder-ip>:8443` erreichbar sein. Halte die URL, den
-   Benutzernamen und das Passwort fuer die Einrichtung bereit.
+1. Open **Settings > Marketplace**.
+2. Search for **Keba Rest-API Integration**.
+3. Select the integration and choose **Download** or **Install**.
+4. If it is not listed, use the repository link below in the Marketplace
+   interface.
 
-### Installation (Marketplace)
+[![Open repository in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=k1h0&repository=homeassistant-keba-rest-api&category=integration)
 
-Der Marketplace ist unter **Einstellungen > Marketplace** verfuegbar.
+The link opens the repository options in the Marketplace, including when the
+repository is not yet in the catalog.
 
-1. Marketplace in Home Assistant oeffnen.
-1. Nach **Keba Rest-API Integration** suchen.
-1. Die Integration auswaehlen und **Herunterladen** bzw. **Installieren** starten.
-1. Wenn die Integration noch nicht im Katalog erscheint, den nachstehenden
-   Repository-Link in der Marketplace-Oberflaeche verwenden.
+### Manual installation
 
-[![Repository im Home-Assistant-Marketplace oeffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=k1h0&repository=homeassistant-keba-rest-api&category=integration)
+1. Download or clone this repository.
+2. Copy `custom_components/integration_keba_rest_api` to
+   `<config>/custom_components/integration_keba_rest_api`.
+3. Restart Home Assistant.
 
-Bei dem Link werden weitere Einstellungen fuer die Nutzung des Repositories
-angezeigt, falls es noch nicht im Katalog enthalten ist.
+## Setup
 
-### Installation (manuell)
+1. In Home Assistant, go to **Settings > Devices & services** and select
+   **Add integration**.
+2. Search for **Keba Rest-API Integration**.
+3. Enter the wallbox API URL, username, and password:
+   - URL: `https://<wallbox-host-or-ip>:8443`
+   - Username
+   - Password
+4. Complete setup.
 
-1. Dieses Repository herunterladen oder klonen.
-1. Ordner `custom_components/integration_keba_rest_api` nach
-	`<config>/custom_components/integration_keba_rest_api` kopieren.
-1. Home Assistant neu starten.
+For reference, the wallbox API documentation is available at
+`https://<wallbox-host-or-ip>:8443/docs`.
 
-### Einrichtung in Home Assistant
+If the wallbox uses a self-signed certificate, the client retries once without
+SSL verification after a certificate error.
 
-1. `Einstellungen -> Geraete & Dienste -> Integration hinzufuegen`.
-1. `Keba Rest-API Integration` auswaehlen.
-1. Folgende Felder ausfuellen:
-	- URL: `https://[URL or IP address of wallbox]:8443`
-	- Benutzername
-	- Passwort
-1. Einrichtung abschliessen.
+## Entities and actions
 
-Hinweis:
-Falls ein selbstsigniertes Zertifikat genutzt wird, versucht der Client bei
-Zertifikatsfehlern einmalig einen Fallback ohne SSL-Verifikation.
+The integration creates entities for wallbox status and provides a system-wide
+firmware update entity when a supported portal update is available.
 
-## Optionen
+It also provides these Home Assistant actions:
 
-Die Optionen erreichst du in Home Assistant unter
-**Einstellungen > Geraete & Dienste > Keba Rest-API Integration > Konfigurieren**.
+| Action | Description | Required target |
+| --- | --- | --- |
+| `integration_keba_rest_api.fetch_data` | Immediately refreshes data for the selected wallbox. | The KEBA wallbox device |
+| `integration_keba_rest_api.start_charging` | Requests that the selected wallbox starts charging, then refreshes its data. | The KEBA wallbox device |
+| `integration_keba_rest_api.stop_charging` | Requests that the selected wallbox stops charging, then refreshes its data. | The KEBA wallbox device |
+
+Select a device from this integration as the target of each action. You do not
+need to enter a serial number manually.
+
+## Configuration options
+
+Open **Settings > Devices & services > Keba Rest-API Integration > Configure**
+to change the integration options.
 
 ### Charging action confirmation timeout
 
-Legt fest, wie lange in Sekunden auf die Bestaetigung einer Ladeaktion gewartet
-wird. Der Wert kann von 5 bis 600 Sekunden gewaehlt werden; der Standardwert
-betraegt 60 Sekunden.
+Sets how long, in seconds, the integration waits for confirmation of a charging
+action. The value can be set from 5 to 600 seconds; the default is 60 seconds.
 
-## Integration entfernen
+## Known limitations
 
-1. Entferne in Home Assistant unter **Einstellungen > Geraete & Dienste** den
-   Konfigurationseintrag **Keba Rest-API Integration**.
-2. Entferne danach die Integrationsdateien:
-   - Bei einer Marketplace-Installation: Oeffne die Integration im Marketplace
-     und waehle **Entfernen**.
-   - Bei einer manuellen Installation: Loesche den Ordner
-     `custom_components/integration_keba_rest_api` aus deinem Home-Assistant-
-     Konfigurationsverzeichnis.
-3. Starte Home Assistant neu.
+- Local `.keb` firmware uploads are not supported.
+- The integration does not automatically remove firmware update locks.
+- A firmware update is offered only when the KEBA portal provides a
+  recognizable version number. The portal description is shown as release
+  notes.
+- Charging controls are available only when allowed by the wallbox.
 
-Das Entfernen des Konfigurationseintrags loescht die in Home Assistant
-gespeicherten Verbindungsdaten. Eine weitere Bereinigung an der Wallbox oder
-bei KEBA ist nicht erforderlich. Wenn du das Custom Repository nur fuer diese
-Integration zum Marketplace hinzugefuegt hast, kannst du es dort ebenfalls
-entfernen.
+## Troubleshooting
 
+- **Cannot connect:** Check that Home Assistant can reach the wallbox at
+  `https://<wallbox-host-or-ip>:8443`.
+- **Authentication fails:** Check the URL, username, and password. If
+  credentials have expired, use the integration's reauthentication flow.
+- **Certificate error:** For a self-signed certificate, the client retries
+  once without SSL verification. Check the Home Assistant logs if the
+  connection still fails.
+- **Firmware update is not shown:** Check that portal firmware updates are
+  supported and that the update description includes a recognizable version
+  number.
+
+If the issue persists, check the Home Assistant logs and open an issue in this
+repository with relevant details. Do not include passwords, tokens, or other
+credentials.
+
+## Removing the integration
+
+1. Remove the integration entry from **Settings > Devices & services**.
+2. Remove the integration files:
+   - For a Marketplace installation, open the integration in the Marketplace
+     and select **Remove**.
+   - For a manual installation, delete
+     `custom_components/integration_keba_rest_api` from your Home Assistant
+     configuration directory.
+3. Restart Home Assistant.
+
+Removing the integration entry deletes the connection details stored in Home
+Assistant. No additional cleanup on the wallbox or with KEBA is required. If
+you added this custom repository to the Marketplace only for this integration,
+you can remove the repository there as well.
