@@ -7,9 +7,10 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
+from .api import KebaRestIntegrationApiClientError
 from .const import DOMAIN
 
 if TYPE_CHECKING:
@@ -50,13 +51,13 @@ def _resolve_device_target(
 
     if not device_ids:
         msg = "No wallbox selected. Please select a device."
-        raise HomeAssistantError(msg)
+        raise ServiceValidationError(msg)
 
     device_registry = dr.async_get(hass)
     device_entry = device_registry.async_get(device_ids[0])
     if device_entry is None:
         msg = "Selected wallbox device was not found."
-        raise HomeAssistantError(msg)
+        raise ServiceValidationError(msg)
 
     entries_by_id: dict[str, KebaRestIntegrationConfigEntry] = {
         e.entry_id: e
@@ -66,7 +67,7 @@ def _resolve_device_target(
 
     if not entries_by_id:
         msg = "No loaded config entry available for this integration."
-        raise HomeAssistantError(msg)
+        raise ServiceValidationError(msg)
 
     target_entry: KebaRestIntegrationConfigEntry | None = None
     config_entry_ids = (
@@ -81,7 +82,7 @@ def _resolve_device_target(
 
     if target_entry is None:
         msg = "Selected device is not linked to a loaded entry."
-        raise HomeAssistantError(msg)
+        raise ServiceValidationError(msg)
 
     serial_candidates = [
         value
@@ -90,7 +91,7 @@ def _resolve_device_target(
     ]
     if not serial_candidates:
         msg = "Unable to determine wallbox serial number."
-        raise HomeAssistantError(msg)
+        raise ServiceValidationError(msg)
 
     return target_entry, str(serial_candidates[0])
 
@@ -99,20 +100,37 @@ async def _handle_fetch_data(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle global fetch_data service call."""
     entry, _serial = _resolve_device_target(hass, call)
     await entry.runtime_data.coordinator.async_request_refresh()
+    if not entry.runtime_data.coordinator.last_update_success:
+        msg = "Unable to fetch wallbox data."
+        raise HomeAssistantError(msg)
 
 
 async def _handle_start_charging(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle global start_charging service call."""
     entry, serial = _resolve_device_target(hass, call)
-    await entry.runtime_data.client.async_set_wallbox_start_charging(serial)
+    try:
+        await entry.runtime_data.client.async_set_wallbox_start_charging(serial)
+    except KebaRestIntegrationApiClientError as exc:
+        msg = f"Unable to start charging wallbox {serial}: {exc}"
+        raise HomeAssistantError(msg) from exc
     await entry.runtime_data.coordinator.async_request_refresh()
+    if not entry.runtime_data.coordinator.last_update_success:
+        msg = "Unable to refresh wallbox data after starting charging."
+        raise HomeAssistantError(msg)
 
 
 async def _handle_stop_charging(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle global stop_charging service call."""
     entry, serial = _resolve_device_target(hass, call)
-    await entry.runtime_data.client.async_set_wallbox_stop_charging(serial)
+    try:
+        await entry.runtime_data.client.async_set_wallbox_stop_charging(serial)
+    except KebaRestIntegrationApiClientError as exc:
+        msg = f"Unable to stop charging wallbox {serial}: {exc}"
+        raise HomeAssistantError(msg) from exc
     await entry.runtime_data.coordinator.async_request_refresh()
+    if not entry.runtime_data.coordinator.last_update_success:
+        msg = "Unable to refresh wallbox data after stopping charging."
+        raise HomeAssistantError(msg)
 
 
 def _build_service_handlers(

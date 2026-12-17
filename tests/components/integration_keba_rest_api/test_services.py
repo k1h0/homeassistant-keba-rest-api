@@ -3,11 +3,14 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.integration_keba_rest_api import async_setup
+from custom_components.integration_keba_rest_api.api import (
+    KebaRestIntegrationApiClientError,
+)
 from custom_components.integration_keba_rest_api.const import DOMAIN
 from custom_components.integration_keba_rest_api.services import (
     _as_list,
@@ -59,7 +62,7 @@ async def test_resolve_device_errors(hass, data, message) -> None:
     """Test target resolution error paths."""
     call = MagicMock()
     call.data = data
-    with pytest.raises(HomeAssistantError, match=message):
+    with pytest.raises(ServiceValidationError, match=message):
         _resolve_device_target(hass, call)
 
 
@@ -104,7 +107,7 @@ async def test_resolve_device_no_loaded_entry(hass) -> None:
     )
     call = MagicMock()
     call.data = {"device_id": device.id}
-    with pytest.raises(HomeAssistantError, match="No loaded config entry"):
+    with pytest.raises(ServiceValidationError, match="No loaded config entry"):
         _resolve_device_target(hass, call)
 
 
@@ -122,7 +125,7 @@ async def test_resolve_device_not_linked(hass, mock_config_entry) -> None:
     )
     call = MagicMock()
     call.data = {"device_id": device.id}
-    with pytest.raises(HomeAssistantError, match="not linked"):
+    with pytest.raises(ServiceValidationError, match="not linked"):
         _resolve_device_target(hass, call)
 
 
@@ -138,5 +141,53 @@ async def test_resolve_device_missing_serial(hass, mock_config_entry) -> None:
     )
     call = MagicMock()
     call.data = {"device_id": device.id}
-    with pytest.raises(HomeAssistantError, match="serial number"):
+    with pytest.raises(ServiceValidationError, match="serial number"):
         _resolve_device_target(hass, call)
+
+
+@pytest.mark.parametrize(
+    ("service", "method"),
+    [
+        ("start_charging", "async_set_wallbox_start_charging"),
+        ("stop_charging", "async_set_wallbox_stop_charging"),
+    ],
+)
+async def test_service_api_errors(
+    hass,
+    mock_config_entry,
+    mock_api,
+    service,
+    method,
+) -> None:
+    """Test charging services raise Home Assistant errors for API failures."""
+    await async_setup(hass, {})
+    device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    getattr(mock_api, method).side_effect = KebaRestIntegrationApiClientError("down")
+
+    with pytest.raises(HomeAssistantError, match="Unable to"):
+        await hass.services.async_call(
+            DOMAIN,
+            service,
+            {"device_id": device_id},
+            blocking=True,
+        )
+
+
+async def test_fetch_service_refresh_error(
+    hass,
+    mock_config_entry,
+) -> None:
+    """Test fetch reports a failed coordinator refresh."""
+    await async_setup(hass, {})
+    device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
+    mock_config_entry.runtime_data.coordinator.last_update_success = False
+
+    with pytest.raises(HomeAssistantError, match="Unable to fetch"):
+        await hass.services.async_call(
+            DOMAIN,
+            "fetch_data",
+            {"device_id": device_id},
+            blocking=True,
+        )

@@ -63,8 +63,8 @@ rules:
 
   # Silver
   action-exceptions:
-    status: todo
-    comment: "Evidence: target-validation failures raise HomeAssistantError in services.py, but services.py API calls do not catch KebaRestIntegrationApiClientError. button.py wraps API errors in HomeAssistantError; no explicit translated exception mapping exists."
+    status: done
+    comment: "Evidence: services.py uses ServiceValidationError for invalid targets and catches Keba API failures as HomeAssistantError for fetch/start/stop actions. Button and update entity actions also raise HomeAssistantError for API and device failures. Tests cover target validation and service API failure mapping."
   config-entry-unloading:
     status: done
     comment: "Evidence: __init__.py async_unload_entry calls async_unload_platforms for PLATFORMS, and test_init.py tests unloading."
