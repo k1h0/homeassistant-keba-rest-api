@@ -108,6 +108,17 @@ Hinweis:
 Falls ein selbstsigniertes Zertifikat genutzt wird, versucht der Client bei
 Zertifikatsfehlern einmalig einen Fallback ohne SSL-Verifikation.
 
+## Optionen
+
+Die Optionen erreichst du in Home Assistant unter
+**Einstellungen > Geraete & Dienste > Keba Rest-API Integration > Konfigurieren**.
+
+### Charging action confirmation timeout
+
+Legt fest, wie lange in Sekunden auf die Bestaetigung einer Ladeaktion gewartet
+wird. Der Wert kann von 5 bis 600 Sekunden gewaehlt werden; der Standardwert
+betraegt 60 Sekunden.
+
 ## Integration entfernen
 
 1. Entferne in Home Assistant unter **Einstellungen > Geraete & Dienste** den

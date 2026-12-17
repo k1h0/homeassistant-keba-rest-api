@@ -69,8 +69,8 @@ rules:
     status: done
     comment: "Evidence: __init__.py async_unload_entry calls async_unload_platforms for PLATFORMS, and test_init.py tests unloading."
   docs-configuration-parameters:
-    status: todo
-    comment: "Evidence: config_flow.py exposes confirm_timeout; README.md mentions it only as an example and does not explain its purpose or range."
+    status: done
+    comment: "Evidence: README.md documents the options-flow entry Charging action confirmation timeout, including its purpose, 5-600 second range, and 60-second default; config_flow.py exposes the same option."
   docs-installation-parameters:
     status: done
     comment: "Evidence: README.md setup steps document URL, username, and password; config_flow.py defines the same three required fields."
