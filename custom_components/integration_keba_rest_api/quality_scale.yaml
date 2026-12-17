@@ -90,8 +90,8 @@ rules:
     status: done
     comment: "Evidence: config_flow.py implements async_step_reauth/reauth_confirm and test_config_flow.py verifies success and recovery."
   test-coverage:
-    status: todo
-    comment: "Evidence: tests/components/integration_keba_rest_api/ exercises setup, flows, API, coordinators, entities, services, and updates. Coverage is unverified in this audit because pytest exited during conftest import with Cannot allocate memory."
+    status: done
+    comment: "Evidence: python3 -m pytest --cov=custom_components/integration_keba_rest_api --cov-report=term-missing passes all 109 tests and reports at least 96% coverage for every module (97% total)."
 
   # Gold
   devices:

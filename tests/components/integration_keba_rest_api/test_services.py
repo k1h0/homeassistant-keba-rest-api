@@ -69,6 +69,7 @@ async def test_resolve_device_errors(hass, data, message) -> None:
 async def test_service_calls(hass, mock_config_entry, mock_api) -> None:
     """Test registered services execute against the selected wallbox."""
     await async_setup(hass, {})
+    await async_setup(hass, {})
     device_id = make_device(hass, mock_config_entry)
     mock_config_entry.runtime_data.client = mock_api
     mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
@@ -174,20 +175,32 @@ async def test_service_api_errors(
         )
 
 
-async def test_fetch_service_refresh_error(
+@pytest.mark.parametrize(
+    ("service", "message"),
+    [
+        ("fetch_data", "Unable to fetch"),
+        ("start_charging", "Unable to refresh.*starting"),
+        ("stop_charging", "Unable to refresh.*stopping"),
+    ],
+)
+async def test_service_refresh_error(
     hass,
     mock_config_entry,
+    mock_api,
+    service,
+    message,
 ) -> None:
-    """Test fetch reports a failed coordinator refresh."""
+    """Test services report a failed coordinator refresh."""
     await async_setup(hass, {})
     device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
     mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
     mock_config_entry.runtime_data.coordinator.last_update_success = False
 
-    with pytest.raises(HomeAssistantError, match="Unable to fetch"):
+    with pytest.raises(HomeAssistantError, match=message):
         await hass.services.async_call(
             DOMAIN,
-            "fetch_data",
+            service,
             {"device_id": device_id},
             blocking=True,
         )
