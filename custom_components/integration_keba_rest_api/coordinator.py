@@ -7,10 +7,15 @@ import re
 from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 
 from .api import (
     KebaRestIntegrationApiClientAuthenticationError,
+    KebaRestIntegrationApiClientCommunicationError,
     KebaRestIntegrationApiClientError,
 )
 from .data import KebaUpdateState
@@ -40,6 +45,8 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
             resp = await self.config_entry.runtime_data.client.async_get_all_wallboxes()
         except KebaRestIntegrationApiClientAuthenticationError as exc:
             raise ConfigEntryAuthFailed(exc) from exc
+        except KebaRestIntegrationApiClientCommunicationError as exc:
+            raise UpdateFailedUnreachable(exc) from exc
         except KebaRestIntegrationApiClientError as exc:
             raise UpdateFailed(exc) from exc
 

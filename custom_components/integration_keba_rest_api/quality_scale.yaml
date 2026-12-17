@@ -81,8 +81,8 @@ rules:
     status: done
     comment: "Evidence: manifest.json codeowners contains @k1h0."
   log-when-unavailable:
-    status: todo
-    comment: "Evidence: coordinator.py raises plain UpdateFailed for wallbox API errors; it uses no UpdateFailedUnreachable, and no integration-specific lost/recovered log state is implemented."
+    status: done
+    comment: "Evidence: KebaDataUpdateCoordinator raises UpdateFailedUnreachable for API communication failures, allowing Home Assistant's coordinator to log the initial unavailability and recovery once at info level. Tests verify the exception mapping and single lost/recovered log across repeated failures."
   parallel-updates:
     status: todo
     comment: "Evidence: sensor.py, binary_sensor.py, button.py, and update.py contain no module-level PARALLEL_UPDATES constant."

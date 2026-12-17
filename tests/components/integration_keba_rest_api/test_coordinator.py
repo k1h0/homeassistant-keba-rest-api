@@ -1,13 +1,18 @@
 """Tests for KEBA coordinators."""
 
+import logging
 from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 
 from custom_components.integration_keba_rest_api.api import (
     KebaRestIntegrationApiClientAuthenticationError,
+    KebaRestIntegrationApiClientCommunicationError,
     KebaRestIntegrationApiClientError,
 )
 from custom_components.integration_keba_rest_api.coordinator import (
@@ -78,6 +83,54 @@ async def test_wallbox_coordinator_update_error(hass, mock_config_entry, mock_ap
     )
     with pytest.raises(UpdateFailed):
         await coordinator._async_update_data()
+
+
+async def test_wallbox_coordinator_communication_error(
+    hass, mock_config_entry, mock_api
+):
+    """Test communication errors use the coordinator unreachable handling."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_all_wallboxes.side_effect = (
+        KebaRestIntegrationApiClientCommunicationError("unreachable")
+    )
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    with pytest.raises(UpdateFailedUnreachable):
+        await coordinator._async_update_data()
+
+
+async def test_wallbox_unavailable_and_recovery_logged_once(
+    hass, mock_config_entry, mock_api, caplog
+):
+    """Test unreachable failures and recovery are logged once by Home Assistant."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_all_wallboxes.side_effect = [
+        {"wallboxes": [{"serialNumber": "123456"}]},
+        KebaRestIntegrationApiClientCommunicationError("unreachable"),
+        KebaRestIntegrationApiClientCommunicationError("still unreachable"),
+        {"wallboxes": [{"serialNumber": "123456"}]},
+    ]
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=logging.getLogger("test.keba_coordinator"),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+
+    with caplog.at_level(logging.INFO, logger="test.keba_coordinator"):
+        await coordinator.async_refresh()
+        await coordinator.async_refresh()
+        await coordinator.async_refresh()
+        await coordinator.async_refresh()
+
+    assert caplog.text.count("keba is unavailable") == 1
+    assert caplog.text.count("Fetching keba data recovered") == 1
 
 
 async def test_wallbox_detail_error_is_skipped(hass, mock_config_entry, mock_api):
