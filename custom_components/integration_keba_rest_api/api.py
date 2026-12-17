@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Sample API Client."""
 
 from __future__ import annotations

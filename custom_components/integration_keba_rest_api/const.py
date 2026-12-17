@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Constants for integration_keba_rest_api."""
 
 from logging import Logger, getLogger

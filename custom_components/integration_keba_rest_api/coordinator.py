@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """DataUpdateCoordinator for integration_keba_rest_api."""
 
 from __future__ import annotations

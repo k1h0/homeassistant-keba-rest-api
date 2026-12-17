@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Service handlers for the KEBA REST API integration."""
 
 from __future__ import annotations

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """KEBA firmware update entity."""
 
 from __future__ import annotations

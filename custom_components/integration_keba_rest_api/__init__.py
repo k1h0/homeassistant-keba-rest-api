@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Custom integration to integrate integration_keba_rest_api with Home Assistant.
 
