@@ -84,8 +84,8 @@ rules:
     status: done
     comment: "Evidence: KebaDataUpdateCoordinator raises UpdateFailedUnreachable for API communication failures, allowing Home Assistant's coordinator to log the initial unavailability and recovery once at info level. Tests verify the exception mapping and single lost/recovered log across repeated failures."
   parallel-updates:
-    status: todo
-    comment: "Evidence: sensor.py, binary_sensor.py, button.py, and update.py contain no module-level PARALLEL_UPDATES constant."
+    status: done
+    comment: "Evidence: all four entity platforms define PARALLEL_UPDATES. Sensor and binary-sensor platforms use 0 because state is coordinator-fetched; button actions and firmware update actions are serialized with a limit of 1."
   reauthentication-flow:
     status: done
     comment: "Evidence: config_flow.py implements async_step_reauth/reauth_confirm and test_config_flow.py verifies success and recovery."

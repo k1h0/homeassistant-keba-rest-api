@@ -13,6 +13,8 @@ from .api import KebaRestIntegrationApiClientError
 from .const import DOMAIN
 from .entity import KebaRestIntegrationEntity
 
+PARALLEL_UPDATES = 1
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback

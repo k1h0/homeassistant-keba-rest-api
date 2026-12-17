@@ -22,6 +22,8 @@ from .const import DOMAIN, LOGGER
 from .coordinator import KebaUpdateCoordinator
 from .data import KebaUpdateState
 
+PARALLEL_UPDATES = 1
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant

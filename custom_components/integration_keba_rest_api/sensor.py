@@ -31,6 +31,8 @@ if TYPE_CHECKING:  # isort: skip
     from .coordinator import KebaDataUpdateCoordinator
     from .data import KebaRestIntegrationConfigEntry
 
+PARALLEL_UPDATES = 0
+
 ENTITY_DESCRIPTIONS = (
     SensorEntityDescription(
         key="integration_keba_rest_api",

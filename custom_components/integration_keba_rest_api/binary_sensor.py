@@ -22,6 +22,8 @@ if TYPE_CHECKING:
     from .coordinator import KebaDataUpdateCoordinator
     from .data import KebaRestIntegrationConfigEntry
 
+PARALLEL_UPDATES = 0
+
 
 BINARY_SENSOR_DEFINITIONS: dict[str, BinarySensorEntityDescription] = {
     "vehiclePlugged": BinarySensorEntityDescription(
