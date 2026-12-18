@@ -1,0 +1,18 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "KEBA Wallbox Login",
+			"type": "shell",
+			"command": "python3",
+			"args": [
+				"docs/keba-rest-api/auth.py",
+				"login",
+				"--url",
+				"https://wallbox-kv.tail969543.ts.net:8443"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}
