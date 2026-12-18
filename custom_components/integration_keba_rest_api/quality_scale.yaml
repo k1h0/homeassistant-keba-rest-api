@@ -44,7 +44,7 @@ rules:
     comment: "Exemption evidence: entities extend CoordinatorEntity and the integration has no separate event subscriptions outside the coordinator."
   entity-unique-id:
     status: done
-    comment: "Evidence: sensor.py, binary_sensor.py, and button.py derive IDs from wallbox serial plus metric/action; update.py uses entry ID plus firmware_update. Tests exercise platform entity setup."
+    comment: "Evidence: wallbox entities use serial plus metric/action IDs, system information entities use entry ID plus endpoint key, and update.py uses entry ID plus firmware_update. Tests cover system and wallbox entity setup."
   has-entity-name:
     status: done
     comment: "Evidence: entity.py sets _attr_has_entity_name=True for all coordinator entities. Sensor and binary sensor names no longer repeat the wallbox name, and the firmware update entity uses the device name. test_platforms.py and test_update.py verify entity naming."
@@ -95,8 +95,8 @@ rules:
 
   # Gold
   devices:
-    status: todo
-    comment: "Evidence: sensor.py, binary_sensor.py, button.py, and update.py provide DeviceInfo identifiers. Complete device metadata (manufacturer, model, serial number, firmware/hardware versions) is not populated in DeviceInfo from the wallbox payload."
+    status: done
+    comment: "Evidence: wallbox DeviceInfo includes KEBA manufacturer, model, serial number, and per-wallbox firmware version; the KEBA System device includes manufacturer, API serial number, and package version. Hardware/model details not provided by the API are omitted."
   diagnostics:
     status: todo
     comment: "Evidence: repository search finds no diagnostics.py, async_get_config_entry_diagnostics, or async_get_device_diagnostics."
@@ -132,7 +132,7 @@ rules:
     comment: "Evidence: sensor.py, binary_sensor.py, and button.py add listeners that compare serial sets and add entities for newly discovered wallboxes; test_platforms.py exercises this listener behavior."
   entity-category:
     status: todo
-    comment: "Evidence: grep of sensor.py, binary_sensor.py, button.py, and update.py finds no EntityCategory or entity_category assignments."
+    comment: "Evidence: system metadata and per-wallbox firmware sensors use the diagnostic category; remaining supporting entities still need review before this rule can be marked done."
   entity-device-class:
     status: done
     comment: "Evidence: sensor.py defines CURRENT/ENERGY/POWER/TEMPERATURE, binary_sensor.py defines PLUG/POWER, and update.py defines UpdateDeviceClass.FIRMWARE."
@@ -141,7 +141,7 @@ rules:
     comment: "Evidence: no entity descriptions set entity_registry_enabled_default=False, and no entity setup code explicitly disables low-use diagnostics."
   entity-translations:
     status: todo
-    comment: "Evidence: only button.py:83-92 uses _attr_translation_key; sensor.py and binary_sensor.py use _attr_name literals, and update.py:76-77 uses a literal name."
+    comment: "Evidence: system metadata and per-wallbox firmware sensors have translated names, and buttons use translation keys; existing wallbox sensors and binary sensors still use literal names."
   exception-translations:
     status: todo
     comment: "Evidence: button.py, services.py, and update.py raise literal HomeAssistantError messages. translations/en.json and de.json have no exceptions section and no translation_domain/translation_key usage."

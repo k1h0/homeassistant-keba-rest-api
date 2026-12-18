@@ -9,10 +9,8 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.helpers.device_registry import DeviceInfo  # type: ignore[import]
 
-from .const import DOMAIN
-from .entity import KebaRestIntegrationEntity
+from .entity import KebaRestIntegrationEntity, wallbox_device_info
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -93,10 +91,7 @@ class WallboxBinarySensor(KebaRestIntegrationEntity, BinarySensorEntity):
         self._attr_name = str(entity_description.name)
         self._attr_unique_id = f"wallbox_{serial}_{key}"
 
-        # Expose wallbox as its own device
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, serial)}, name=f"Wallbox {serial}"
-        )
+        self._attr_device_info = wallbox_device_info(coordinator, serial)
 
     @property
     def is_on(self) -> bool:

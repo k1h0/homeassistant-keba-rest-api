@@ -22,6 +22,8 @@ from .data import KebaUpdateState
 _NO_UPDATE_STATUS = 202
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from .data import KebaRestIntegrationConfigEntry
 
 
@@ -87,10 +89,21 @@ class KebaUpdateCoordinator(DataUpdateCoordinator[KebaUpdateState]):
     config_entry: KebaRestIntegrationConfigEntry
 
     async def _async_update_data(self) -> KebaUpdateState:
-        """Return the current package version and cached portal information."""
+        """Return system information and cached portal update information."""
         client = self.config_entry.runtime_data.client
         installed_version = await client.async_get_package_version()
-        state = KebaUpdateState(installed_version=installed_version)
+        state = KebaUpdateState(
+            api_version=await self._async_get_optional_info(
+                "REST API version", client.async_get_api_version
+            ),
+            api_device_serial_number=await self._async_get_optional_info(
+                "system serial number", client.async_get_device_serial_number
+            ),
+            installed_version=installed_version,
+            api_changelog=await self._async_get_optional_info(
+                "REST API changelog", client.async_get_version_changelog
+            ),
+        )
 
         try:
             portal, portal_status = await client.async_get_update_portal_with_status()
@@ -122,8 +135,25 @@ class KebaUpdateCoordinator(DataUpdateCoordinator[KebaUpdateState]):
             or str(installed_version) + "+"
         )
 
-        self.logger.debug("KEBA update information: %s", state)
+        self.logger.debug(
+            "KEBA update information: API=%s, package=%s, status=%s",
+            state.api_version,
+            state.installed_version,
+            state.status,
+        )
         return state
+
+    async def _async_get_optional_info(
+        self,
+        endpoint: str,
+        getter: Callable[[], Awaitable[str | None]],
+    ) -> str | None:
+        """Fetch optional system information without failing other entities."""
+        try:
+            return await getter()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.warning("Unable to retrieve KEBA %s: %s", endpoint, exc)
+            return None
 
     async def async_check_for_updates(self) -> None:
         """Request a fresh portal check and refresh the cached update state."""

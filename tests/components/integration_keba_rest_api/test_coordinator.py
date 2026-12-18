@@ -163,7 +163,10 @@ async def test_update_coordinator(hass, mock_config_entry, mock_api):
         config_entry=mock_config_entry,
     )
     state = await coordinator._async_update_data()
+    assert state.api_version == "2.5.0"
+    assert state.api_device_serial_number == "123456"
     assert state.installed_version == "1.2.3"
+    assert state.api_changelog == "## 2.5.0\n"
     assert state.latest_version == "1.3.0"
     assert state.location == "https://wallbox.example/update.bin"
 
@@ -184,6 +187,37 @@ async def test_update_coordinator_no_portal(hass, mock_config_entry, mock_api):
     state = await coordinator._async_update_data()
     assert state.installed_version == "1.2.3"
     assert state.latest_version is None
+
+
+async def test_update_coordinator_optional_info_errors(
+    hass, mock_config_entry, mock_api
+):
+    """Test optional system endpoint failures do not hide other update data."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    mock_api.async_get_api_version.side_effect = KebaRestIntegrationApiClientError(
+        "unavailable"
+    )
+    mock_api.async_get_device_serial_number.side_effect = (
+        KebaRestIntegrationApiClientError("unavailable")
+    )
+    mock_api.async_get_version_changelog.side_effect = (
+        KebaRestIntegrationApiClientError("unavailable")
+    )
+    coordinator = KebaUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba-updates",
+        config_entry=mock_config_entry,
+    )
+
+    state = await coordinator._async_update_data()
+
+    assert state.api_version is None
+    assert state.api_device_serial_number is None
+    assert state.api_changelog is None
+    assert state.installed_version == "1.2.3"
+    assert state.latest_version == "1.3.0"
 
 
 async def test_update_coordinator_no_update_status(hass, mock_config_entry, mock_api):

@@ -66,7 +66,9 @@ async def test_refresh_requires_token_and_access() -> None:
         ("async_get_wallbox", ("123456",)),
         ("async_set_wallbox_start_charging", ("123456",)),
         ("async_set_wallbox_stop_charging", ("123456",)),
+        ("async_get_api_version", ()),
         ("async_get_package_version", ()),
+        ("async_get_version_changelog", ()),
         ("async_check_update_portal", ()),
         ("async_get_update_portal", ()),
         ("async_request_update", ({"location": "x"},)),
@@ -90,6 +92,29 @@ async def test_package_version_requires_string() -> None:
     assert await client.async_get_package_version() is None
 
 
+async def test_api_version_and_changelog_endpoints() -> None:
+    """Test API version and Markdown changelog endpoint handling."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        side_effect=[" 2.5.0\n", "# Changelog\n\n## 2.5.1\n"]
+    )
+
+    assert await client.async_get_api_version() == "2.5.0"
+    assert await client.async_get_version_changelog() == "# Changelog\n\n## 2.5.1\n"
+    assert client._api_wrapper.await_args_list[0].kwargs == {
+        "method": "get",
+        "url": "https://wallbox.example/version",
+    }
+    assert client._api_wrapper.await_args_list[1].kwargs == {
+        "method": "get",
+        "url": "https://wallbox.example/version/changelog",
+    }
+
+    client._api_wrapper = AsyncMock(return_value={"unexpected": "payload"})
+    assert await client.async_get_api_version() is None
+    assert await client.async_get_version_changelog() is None
+
+
 async def test_device_serial_number_response() -> None:
     """Test the API device serial endpoint handles valid and invalid data."""
     client, _session = make_client()
@@ -101,7 +126,13 @@ async def test_device_serial_number_response() -> None:
         include_auth=False,
     )
 
+    client._api_wrapper = AsyncMock(return_value=19326885)
+    assert await client.async_get_device_serial_number() == "19326885"
+
     client._api_wrapper = AsyncMock(return_value={"serialNumber": "19326885"})
+    assert await client.async_get_device_serial_number() is None
+
+    client._api_wrapper = AsyncMock(return_value=True)
     assert await client.async_get_device_serial_number() is None
 
 
@@ -113,6 +144,9 @@ async def test_decode_response_variants() -> None:
 
     response.read = AsyncMock(return_value=b"plain text")
     assert await KebaRestIntegrationApiClient._decode_response(response) == "plain text"
+
+    response.read = AsyncMock(return_value=b"19326885")
+    assert await KebaRestIntegrationApiClient._decode_response(response) == 19326885
 
     response.read = AsyncMock(return_value=b"")
     assert await KebaRestIntegrationApiClient._decode_response(response) is None

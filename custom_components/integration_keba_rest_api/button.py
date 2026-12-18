@@ -6,11 +6,9 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
 
 from .api import KebaRestIntegrationApiClientError
-from .const import DOMAIN
-from .entity import KebaRestIntegrationEntity
+from .entity import KebaRestIntegrationEntity, wallbox_device_info
 
 PARALLEL_UPDATES = 1
 
@@ -91,10 +89,7 @@ class WallboxActionButton(KebaRestIntegrationEntity, ButtonEntity):
             self._attr_icon = "mdi:stop-circle-outline"
             self._attr_unique_id = f"wallbox_{serial}_stop_charging_button"
 
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, serial)},
-            name=f"Wallbox {serial}",
-        )
+        self._attr_device_info = wallbox_device_info(coordinator, serial)
 
     async def async_press(self) -> None:
         """Execute the configured action for this wallbox."""

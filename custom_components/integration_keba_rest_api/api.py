@@ -88,6 +88,8 @@ class KebaRestIntegrationApiClient:
         )
         if isinstance(response, str):
             return response.strip() or None
+        if isinstance(response, int) and not isinstance(response, bool):
+            return str(response)
         return None
 
     async def async_get_wallbox(self, serial_number: str) -> Any:
@@ -131,6 +133,26 @@ class KebaRestIntegrationApiClient:
         response = await self._api_wrapper(
             method="get",
             url=self._url + "/package-version",
+        )
+        if isinstance(response, str):
+            return response
+        return None
+
+    async def async_get_api_version(self) -> str | None:
+        """Get the version of the KEBA REST API."""
+        response = await self._api_wrapper(
+            method="get",
+            url=self._url + "/version",
+        )
+        if isinstance(response, str):
+            return response.strip() or None
+        return None
+
+    async def async_get_version_changelog(self) -> str | None:
+        """Get the REST API changelog in Markdown format."""
+        response = await self._api_wrapper(
+            method="get",
+            url=self._url + "/version/changelog",
         )
         if isinstance(response, str):
             return response

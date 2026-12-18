@@ -9,6 +9,7 @@ from custom_components.integration_keba_rest_api.api import (
     KebaRestIntegrationApiClientError,
 )
 from custom_components.integration_keba_rest_api.data import KebaUpdateState
+from custom_components.integration_keba_rest_api.entity import system_device_info
 from custom_components.integration_keba_rest_api.update import (
     KebaFirmwareUpdateEntity,
     _redact_logs,
@@ -24,6 +25,7 @@ def make_update_entity(hass, mock_config_entry, mock_api) -> KebaFirmwareUpdateE
     coordinator.hass = hass
     coordinator.config_entry = mock_config_entry
     coordinator.data = KebaUpdateState(
+        api_device_serial_number="29547280",
         installed_version="1.2.3",
         latest_version="1.3.0",
         location="https://wallbox.example/update.bin?token=secret",
@@ -47,6 +49,9 @@ def test_update_properties(hass, mock_config_entry, mock_api) -> None:
     assert entity.supported_features
     assert entity.in_progress is False
     assert entity.update_percentage is None
+    assert entity._attr_device_info == system_device_info(
+        mock_config_entry, "29547280", "1.2.3"
+    )
 
 
 async def test_release_notes_and_async_update(

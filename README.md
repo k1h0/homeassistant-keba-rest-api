@@ -12,8 +12,11 @@ supported by KEBA, and the project has no affiliation with KEBA.
 - Authenticate with a username and password using JWT login and token refresh.
 - Retrieve the wallbox list and detailed wallbox data.
 - Start and stop charging when permitted by the wallbox.
-- Display and install portal firmware updates as a system-wide update entity,
-  including progress and limited diagnostics from KEBA update logs.
+- Group API version, package version, API serial number, changelog, and the
+  system-wide firmware update under a **KEBA System** device.
+- Show each wallbox's firmware version on its own device.
+- Install portal firmware updates where available, including progress and
+  limited diagnostics from KEBA update logs.
 - Configure the integration through Home Assistant, including reauthentication
   when credentials expire.
 
@@ -69,8 +72,10 @@ SSL verification after a certificate error.
 
 ## Entities and actions
 
-The integration creates entities for wallbox status and provides a system-wide
-firmware update entity when a supported portal update is available.
+The integration creates one **KEBA System** device per config entry. It groups
+the REST API version, package version, API device serial number, REST API
+changelog, and system-wide firmware update entity. Each discovered wallbox is
+represented by its own device, including its individual firmware version.
 
 It also provides these Home Assistant actions:
 

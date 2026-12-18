@@ -49,5 +49,24 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "firmware_version": {
+        "name": "Firmware version"
+      },
+      "api_version": {
+        "name": "REST API version"
+      },
+      "package_version": {
+        "name": "Package version"
+      },
+      "serial_number": {
+        "name": "System serial number"
+      },
+      "api_changelog": {
+        "name": "REST API changelog"
+      }
+    }
   }
 }

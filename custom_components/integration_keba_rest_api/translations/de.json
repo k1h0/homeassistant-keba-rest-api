@@ -93,6 +93,23 @@
             "stop_charging": {
                 "name": "Ladevorgang stoppen"
             }
+        },
+        "sensor": {
+            "firmware_version": {
+                "name": "Firmware-Version"
+            },
+            "api_version": {
+                "name": "REST-API-Version"
+            },
+            "package_version": {
+                "name": "Paketversion"
+            },
+            "serial_number": {
+                "name": "System-Seriennummer"
+            },
+            "api_changelog": {
+                "name": "REST-API-Änderungsprotokoll"
+            }
         }
     }
 }

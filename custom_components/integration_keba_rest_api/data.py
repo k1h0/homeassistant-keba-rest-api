@@ -31,7 +31,10 @@ class KebaRestIntegrationData:
 class KebaUpdateState:
     """State returned by the KEBA firmware update coordinator."""
 
+    api_version: str | None = None
+    api_device_serial_number: str | None = None
     installed_version: str | None = None
+    api_changelog: str | None = None
     latest_version: str | None = None
     location: str | None = None
     retrieve_date: int | None = None

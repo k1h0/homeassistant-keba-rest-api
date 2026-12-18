@@ -13,13 +13,13 @@ from homeassistant.components.update import (
     UpdateEntityFeature,
 )
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import KebaRestIntegrationApiClientError
-from .const import DOMAIN, LOGGER
+from .const import LOGGER
 from .coordinator import KebaUpdateCoordinator
 from .data import KebaUpdateState
+from .entity import system_device_info
 
 PARALLEL_UPDATES = 1
 
@@ -71,7 +71,7 @@ async def async_setup_entry(
 
 
 class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateEntity):
-    """Represent the system-wide KEBA firmware update."""
+    """Represent the KEBA system package update."""
 
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_has_entity_name = True
@@ -83,16 +83,23 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
         entry = coordinator.config_entry
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_firmware_update"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name="KEBA firmware",
+        self._attr_device_info = system_device_info(
+            entry,
+            self._state.api_device_serial_number,
+            self._state.installed_version,
         )
 
     @property
     def _state(self) -> KebaUpdateState:
         """Return the coordinator state."""
-        LOGGER.debug("KEBA firmware update state requested: %s", self.coordinator.data)
-        return self.coordinator.data or KebaUpdateState()
+        state = self.coordinator.data or KebaUpdateState()
+        LOGGER.debug(
+            "KEBA system update state requested: installed=%s latest=%s status=%s",
+            state.installed_version,
+            state.latest_version,
+            state.status,
+        )
+        return state
 
     @property
     def installed_version(self) -> str | None:

@@ -68,7 +68,10 @@ def mock_api(wallbox_detail: dict) -> MagicMock:
         return_value={"wallboxes": [{"serialNumber": "123456"}]}
     )
     client.async_get_wallbox = AsyncMock(return_value=wallbox_detail)
+    client.async_get_api_version = AsyncMock(return_value="2.5.0")
     client.async_get_package_version = AsyncMock(return_value="1.2.3")
+    client.async_get_device_serial_number = AsyncMock(return_value="123456")
+    client.async_get_version_changelog = AsyncMock(return_value="## 2.5.0\n")
     client.async_get_update_portal_with_status = AsyncMock(
         return_value=(
             {

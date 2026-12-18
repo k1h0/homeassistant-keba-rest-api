@@ -15,7 +15,13 @@ from custom_components.integration_keba_rest_api.button import (
     async_setup_entry as async_setup_buttons,
 )
 from custom_components.integration_keba_rest_api.const import DOMAIN
+from custom_components.integration_keba_rest_api.data import KebaUpdateState
+from custom_components.integration_keba_rest_api.entity import (
+    system_device_info,
+    wallbox_device_info,
+)
 from custom_components.integration_keba_rest_api.sensor import (
+    KebaSystemInfoSensor,
     WallboxSensor,
     _safe_mul,
 )
@@ -49,9 +55,19 @@ def test_sensor_values(hass, mock_config_entry, wallbox_detail) -> None:
         ("totalActivePower", 7.4),
         ("currentOffered", 16.0),
         ("temperature", 35.0),
+        ("firmware_version", "1.2.3"),
     ):
         sensor = WallboxSensor(coordinator, "123456", key, key)
         assert sensor.native_value == expected
+    firmware_sensor = WallboxSensor(
+        coordinator, "123456", "firmware_version", "Firmware version"
+    )
+    assert firmware_sensor.unique_id == "wallbox_123456_firmware_version"
+    assert firmware_sensor._attr_entity_category == "diagnostic"
+    assert firmware_sensor._attr_translation_key == "firmware_version"
+    expected_device_info = wallbox_device_info(coordinator, "123456")
+    assert firmware_sensor._attr_device_info == expected_device_info
+    assert expected_device_info.sw_version == "1.2.3"
     assert WallboxSensor(coordinator, "missing", "state", "state").native_value is None
     sensor = WallboxSensor(coordinator, "123456", "state", "State")
     attrs = sensor.extra_state_attributes
@@ -113,8 +129,80 @@ def test_wallboxes_have_distinct_device_identifiers(
     first = WallboxSensor(coordinator, "123456", "state", "State")
     second = WallboxSensor(coordinator, "654321", "state", "State")
 
-    assert first._attr_device_info.identifiers == {(DOMAIN, "123456")}
-    assert second._attr_device_info.identifiers == {(DOMAIN, "654321")}
+    first_info = wallbox_device_info(coordinator, "123456")
+    second_info = wallbox_device_info(coordinator, "654321")
+    assert first._attr_device_info == first_info
+    assert second._attr_device_info == second_info
+    assert first_info.identifiers == {(DOMAIN, "123456")}
+    assert first_info.manufacturer == "KEBA"
+    assert first_info.model == "KC-P30"
+    assert first_info.serial_number == "123456"
+    assert first_info.sw_version == "1.2.3"
+
+
+def test_system_info_sensors_share_system_device(
+    hass, mock_config_entry
+) -> None:
+    """Test endpoint information sensors share one named system device."""
+    mock_config_entry.add_to_hass(hass)
+    changelog = "## 2.5.1\n\n" + ("release note " * 40)
+    coordinator = MagicMock()
+    coordinator.hass = hass
+    coordinator.config_entry = mock_config_entry
+    coordinator.data = KebaUpdateState(
+        api_version="2.5.0",
+        api_device_serial_number="29547280",
+        installed_version="2.1.0",
+        api_changelog=changelog,
+    )
+
+    expected_values = {
+        "api_version": "2.5.0",
+        "package_version": "2.1.0",
+        "serial_number": "29547280",
+        "api_changelog": "2.5.1",
+    }
+    sensors = [
+        KebaSystemInfoSensor(coordinator, key) for key in expected_values
+    ]
+    expected_device_info = system_device_info(
+        mock_config_entry, "29547280", "2.1.0"
+    )
+    for sensor, (key, value) in zip(sensors, expected_values.items(), strict=True):
+        assert sensor.unique_id == f"{mock_config_entry.entry_id}_{key}"
+        assert sensor.native_value == value
+        assert sensor._attr_entity_category == "diagnostic"
+        assert sensor._attr_device_info == expected_device_info
+    assert expected_device_info.identifiers == {
+        (DOMAIN, mock_config_entry.entry_id)
+    }
+    assert expected_device_info.name == "KEBA System"
+
+    changelog_sensor = sensors[-1]
+    assert changelog_sensor.extra_state_attributes == {"changelog": changelog}
+    assert sensors[0].extra_state_attributes == {}
+
+
+def test_system_info_sensors_handle_missing_changelog(hass, mock_config_entry) -> None:
+    """Test missing or unrecognized changelogs remain explicit and safe."""
+    coordinator = MagicMock()
+    coordinator.hass = hass
+    coordinator.config_entry = mock_config_entry
+    coordinator.data = KebaUpdateState()
+    sensor = KebaSystemInfoSensor(coordinator, "api_changelog")
+
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes == {}
+
+    coordinator.data.api_changelog = "Changelog format not recognized"
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes == {
+        "changelog": "Changelog format not recognized"
+    }
+
+    coordinator.data = None
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes == {}
 
 
 async def test_buttons(hass, mock_config_entry, wallbox_detail, mock_api) -> None:
@@ -156,11 +244,30 @@ async def test_platform_setup_and_dynamic_entities(
     coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
     coordinator.async_config_entry_first_refresh = AsyncMock()
     coordinator.async_add_listener = MagicMock()
-    mock_config_entry.runtime_data = MagicMock(coordinator=coordinator)
+    update_coordinator = MagicMock()
+    update_coordinator.hass = hass
+    update_coordinator.config_entry = mock_config_entry
+    update_coordinator.data = KebaUpdateState(installed_version="1.2.3")
+    mock_config_entry.runtime_data = MagicMock(
+        coordinator=coordinator,
+        update_coordinator=update_coordinator,
+    )
 
     add_sensors = MagicMock()
     await async_setup_sensors(hass, mock_config_entry, add_sensors)
-    assert len(add_sensors.call_args.args[0]) == 8
+    entities = add_sensors.call_args.args[0]
+    assert len(entities) == 13
+    system_entities = [
+        entity for entity in entities if isinstance(entity, KebaSystemInfoSensor)
+    ]
+    assert len(system_entities) == 4
+    expected_system_device_info = system_device_info(
+        mock_config_entry, None, "1.2.3"
+    )
+    assert all(
+        entity._attr_device_info == expected_system_device_info
+        for entity in system_entities
+    )
 
     add_binary = MagicMock()
     await async_setup_binary_sensors(hass, mock_config_entry, add_binary)
@@ -178,6 +285,25 @@ async def test_platform_setup_and_dynamic_entities(
     assert add_sensors.call_count == 2
     assert add_binary.call_count == 2
     assert add_buttons.call_count == 2
+
+
+async def test_sensor_setup_without_system_coordinator(
+    hass, mock_config_entry, wallbox_detail
+) -> None:
+    """Test wallbox sensors still set up when system information is unavailable."""
+    mock_config_entry.add_to_hass(hass)
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    coordinator.async_config_entry_first_refresh = AsyncMock()
+    coordinator.async_add_listener = MagicMock()
+    mock_config_entry.runtime_data = MagicMock(
+        coordinator=coordinator,
+        update_coordinator=None,
+    )
+    add_entities = MagicMock()
+
+    await async_setup_sensors(hass, mock_config_entry, add_entities)
+
+    assert len(add_entities.call_args.args[0]) == 9
 
 
 async def test_update_platform_setup(hass, mock_config_entry) -> None:

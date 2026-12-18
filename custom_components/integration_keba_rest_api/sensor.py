@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (  # type: ignore[import]
@@ -11,15 +12,17 @@ from homeassistant.components.sensor import (  # type: ignore[import]
     SensorStateClass,
 )
 from homeassistant.const import (  # type: ignore[import]
+    EntityCategory,
     UnitOfElectricCurrent,
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
 )
-from homeassistant.helpers.device_registry import DeviceInfo  # type: ignore[import]
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .entity import KebaRestIntegrationEntity
+from .coordinator import KebaUpdateCoordinator
+from .data import KebaUpdateState
+from .entity import KebaRestIntegrationEntity, system_device_info, wallbox_device_info
 
 if TYPE_CHECKING:  # isort: skip
     from homeassistant.core import HomeAssistant  # type: ignore[import]
@@ -94,21 +97,43 @@ SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
     ),
+    "firmware_version": SensorEntityDescription(
+        key="firmware_version",
+        name=None,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
 }
+
+SYSTEM_INFO_KEYS = (
+    "api_version",
+    "package_version",
+    "serial_number",
+    "api_changelog",
+)
+
+_SYSTEM_INFO_FIELDS = {
+    "api_version": "api_version",
+    "package_version": "installed_version",
+    "serial_number": "api_device_serial_number",
+}
+_CHANGELOG_VERSION_PATTERN = re.compile(
+    r"(?m)^##\s+v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\s*$"
+)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,  # noqa: ARG001 Unused function argument: `hass`
+    hass: HomeAssistant,
     entry: KebaRestIntegrationConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the sensor platform."""
+    del hass
     coordinator = entry.runtime_data.coordinator
     # ensure initial refresh already passiert (wenn nicht an anderer Stelle gemacht)
     await coordinator.async_config_entry_first_refresh()
 
     # Create sensors per wallbox serial using typed descriptions
-    entities: list[WallboxSensor] = [
+    entities: list[WallboxSensor | KebaSystemInfoSensor] = [
         WallboxSensor(
             coordinator,
             serial,
@@ -118,6 +143,11 @@ async def async_setup_entry(
         for serial in coordinator.data
         for descr in SENSOR_DEFINITIONS.values()
     ]
+    update_coordinator = entry.runtime_data.update_coordinator
+    if update_coordinator is not None:
+        entities.extend(
+            KebaSystemInfoSensor(update_coordinator, key) for key in SYSTEM_INFO_KEYS
+        )
 
     async_add_entities(entities)
     # Listen for new wallboxes and add sensors dynamically
@@ -179,7 +209,11 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
         super().__init__(coordinator)
         self.serial = serial
         self.key = key
-        self._attr_name = name
+        if key == "firmware_version":
+            self._attr_translation_key = key
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        else:
+            self._attr_name = name
         self._attr_unique_id = f"wallbox_{serial}_{key}"
 
         # Apply device-specific metadata from our definitions when available
@@ -196,11 +230,7 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
             if getattr(descr, "state_class", None) is not None:
                 self._attr_state_class = descr.state_class
 
-        # Expose each wallbox as its own Home Assistant device using its serial.
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, serial)},
-            name=f"Wallbox {serial}",
-        )
+        self._attr_device_info = wallbox_device_info(coordinator, serial)
 
     @property
     def native_value(self) -> Any | None:
@@ -228,6 +258,7 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
             "temperature": lambda s: _safe_mul(
                 _safe_get_meter_value(s, "temperature"), 0.01
             ),
+            "firmware_version": lambda s: s.get("firmwareVersion"),
         }
 
         func = mapping.get(self.key)
@@ -264,3 +295,47 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
                 attrs[key] = value
 
         return attrs
+
+
+class KebaSystemInfoSensor(CoordinatorEntity[KebaUpdateCoordinator], SensorEntity):
+    """Read-only information sensor for the KEBA system."""
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: KebaUpdateCoordinator, key: str) -> None:
+        """Initialize a system information sensor."""
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{key}"
+        state = coordinator.data or KebaUpdateState()
+        self._attr_device_info = system_device_info(
+            coordinator.config_entry,
+            state.api_device_serial_number,
+            state.installed_version,
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the value associated with this system information endpoint."""
+        state = self.coordinator.data
+        if state is None:
+            return None
+        if self.key == "api_changelog":
+            if not state.api_changelog:
+                return None
+            match = _CHANGELOG_VERSION_PATTERN.search(state.api_changelog)
+            return match.group(1) if match else None
+        field = _SYSTEM_INFO_FIELDS[self.key]
+        value = getattr(state, field)
+        return value if isinstance(value, str) else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Expose the full changelog while keeping the entity state concise."""
+        state = self.coordinator.data
+        changelog = state.api_changelog if state is not None else None
+        if self.key != "api_changelog" or not changelog:
+            return {}
+        return {"changelog": changelog}

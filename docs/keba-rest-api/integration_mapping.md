@@ -10,7 +10,7 @@ API contract.
 - Local source snapshot: `./docs/keba-rest-api/openapi_orig.json`
 - Refresh command: `python3 docs/keba-rest-api/sync_openapi.py`
 - Offline refresh: `python3 docs/keba-rest-api/sync_openapi.py --offline`
-- The API uses OpenAPI 3.0.3 and currently reports version 2.4.1.
+- The API uses OpenAPI 3.0.3 and currently reports version 2.5.0.
 - The wallbox commonly exposes HTTPS on port 8443 and may use a self-signed certificate.
 
 ## Client conventions
@@ -42,6 +42,22 @@ The coordinator skips a wallbox when its detail request fails, then continues
 with other discovered wallboxes. Preserve this behavior unless a new feature
 explicitly requires a different failure policy.
 
+## System information entities
+
+The hourly update coordinator also retrieves system/API-level information:
+
+| API operation | Expected payload | Consumer |
+| --- | --- | --- |
+| `GET /version` | API version string | REST API version sensor |
+| `GET /package-version` | KEBA package version string | Package version sensor and update entity |
+| `GET /serialnumber` | API device serial number as text or integer | System serial number sensor and device metadata |
+| `GET /version/changelog` | Markdown text | Changelog sensor state uses the newest release heading; the full text is an entity attribute |
+
+These endpoints do not identify a wallbox by serial number. They are grouped
+on the `KEBA System` device for the config entry. Optional information endpoint
+failures are logged without making wallbox sensors or the update entity
+unavailable.
+
 ## Wallbox fields used by entities
 
 The wallbox detail object is the primary source for entities.
@@ -49,7 +65,8 @@ The wallbox detail object is the primary source for entities.
 | JSON field | Usage | Notes |
 | --- | --- | --- |
 | `serialNumber` | Device identity | Required for coordinator and service targeting |
-| `alias`, `model`, `firmwareVersion`, `macAddress`, `ipAddress`, `errorCode` | Entity attributes | Optional in API responses |
+| `alias`, `model`, `macAddress`, `ipAddress`, `errorCode` | Entity attributes | Optional in API responses |
+| `firmwareVersion` | Per-wallbox firmware sensor, entity attributes, and `DeviceInfo.sw_version` | Optional in API responses; remains distinct from the system package version |
 | `state` | Main charging state sensor | Enum is defined by the `v2Wbstate` schema |
 | `vehiclePlugged` | Binary sensor | Missing values are treated as false by the current entity |
 | `sessionActive` | Binary sensor | Missing values are treated as false by the current entity |
