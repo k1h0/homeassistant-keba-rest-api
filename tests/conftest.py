@@ -123,6 +123,8 @@ def mock_api(wallbox_detail: dict, session_detail: dict) -> MagicMock:
     client.async_check_update_portal = AsyncMock(return_value=None)
     client.async_set_wallbox_start_charging = AsyncMock(return_value=None)
     client.async_set_wallbox_stop_charging = AsyncMock(return_value=None)
+    client.async_set_phases = AsyncMock(return_value=None)
+    client.async_unlock_wallbox = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
     client.async_request_update = AsyncMock(return_value=None)
     client.async_get_update_request_status = AsyncMock(
         return_value={
