@@ -140,6 +140,9 @@
             },
             "unlock_cable": {
                 "name": "Kabel entriegeln"
+            },
+            "clear_current_limit": {
+                "name": "Strombegrenzung aufheben"
             }
         },
         "sensor": {
@@ -269,6 +272,11 @@
             },
             "reserved": {
                 "name": "Reserviert"
+            }
+        },
+        "number": {
+            "max_charging_current": {
+                "name": "Maximaler Ladestrom"
             }
         }
     }

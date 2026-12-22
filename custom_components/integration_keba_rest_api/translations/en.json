@@ -140,6 +140,9 @@
             },
             "unlock_cable": {
                 "name": "Unlock cable"
+            },
+            "clear_current_limit": {
+                "name": "Clear current limit"
             }
         },
         "sensor": {
@@ -254,6 +257,11 @@
             },
             "reserved": {
                 "name": "Reserved"
+            }
+        },
+        "number": {
+            "max_charging_current": {
+                "name": "Max charging current"
             }
         }
     }

@@ -385,10 +385,10 @@ Entscheidungen (mit dem Nutzer abgestimmt):
 - `KebaMaxCurrentNumber(coordinator)`, `translation_key` `max_charging_current`, unique ID `{entry_id}_max_charging_current`
 - `KebaClearCurrentLimitButton(coordinator)`, `translation_key` `clear_current_limit`, unique ID `{entry_id}_clear_current_limit_button`
 
-- [ ] Failing Tests: `test_active_limit`, `test_write_block_reason`, `test_max_limit`, `test_number_value_and_set`, `test_number_set_blocked`, `test_clear_button`, `test_clear_button_blocked`; Entitätsanzahl der Buttons und neue Plattform im Setup
-- [ ] FAIL prüfen → implementieren → PASS prüfen
-- [ ] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`parallel-updates`, `entity-translations`, `action-exceptions`)
-- [ ] Commit `feat: add station max charging current number`
+- [x] Failing Tests: `test_active_limit`, `test_write_block_reason`, `test_max_limit`, `test_number_value_and_set`, `test_number_set_blocked`, `test_clear_button`, `test_clear_button_blocked`; Entitätsanzahl der Buttons und neue Plattform im Setup
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`parallel-updates`, `entity-translations`, `action-exceptions`)
+- [x] Commit `feat: add station max charging current number`
 - [ ] Live-Prüfung: nur mitlesen; nichts setzen oder aufheben
 
 ## Schritt 5 (Skizze, optional): Preis und Verfügbarkeit

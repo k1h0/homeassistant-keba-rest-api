@@ -82,6 +82,21 @@ The **KEBA System** device also shows the station-wide **PV charging status**
 current PV phase or boost, and a **Stop boost** button. *Inactive* means that
 PV charging is disabled or that no PV session is running.
 
+It also has a **Max charging current** number (6 A up to the largest maximum
+current of the wallboxes) that limits the whole charging station, all day on
+every day, and a **Clear current limit** button that removes this limit again.
+Without a limit, the number shows *unknown*. The station may still offer less
+current, for example because of its load management; the **Offered current**
+sensor shows what each wallbox actually gets.
+
+An external load management via OCPP always takes priority. The integration
+does not change or clear the limit, and reports why, if
+
+- an OCPP backend is configured for the station, or its status cannot be read,
+- the limit was set by an OCPP backend, or
+- the limit has a time schedule, for example from the KEBA app. The number then
+  only shows the limit that applies right now.
+
 Each wallbox device provides:
 
 - Sensors for charging state, maximum and offered current, phases, energy meter

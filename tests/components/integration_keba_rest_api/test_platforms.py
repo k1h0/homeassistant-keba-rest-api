@@ -276,7 +276,7 @@ async def test_platform_setup_and_dynamic_entities(
 
     add_buttons = MagicMock()
     await async_setup_buttons(hass, mock_config_entry, add_buttons)
-    assert len(add_buttons.call_args.args[0]) == 5
+    assert len(add_buttons.call_args.args[0]) == 6
 
     listeners = [call.args[0] for call in coordinator.async_add_listener.call_args_list]
     coordinator.data["654321"] = dict(wallbox_detail)
