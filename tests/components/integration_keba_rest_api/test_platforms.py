@@ -21,8 +21,10 @@ from custom_components.integration_keba_rest_api.entity import (
     wallbox_device_info,
 )
 from custom_components.integration_keba_rest_api.sensor import (
+    ERROR_CODE_OPTIONS,
     KebaSystemInfoSensor,
     WallboxSensor,
+    _definitions_for,
     _safe_mul,
 )
 from custom_components.integration_keba_rest_api.sensor import (
@@ -248,7 +250,7 @@ async def test_platform_setup_and_dynamic_entities(
     add_sensors = MagicMock()
     await async_setup_sensors(hass, mock_config_entry, add_sensors)
     entities = add_sensors.call_args.args[0]
-    assert len(entities) == 13
+    assert len(entities) == 21
     system_entities = [
         entity for entity in entities if isinstance(entity, KebaSystemInfoSensor)
     ]
@@ -261,7 +263,7 @@ async def test_platform_setup_and_dynamic_entities(
 
     add_binary = MagicMock()
     await async_setup_binary_sensors(hass, mock_config_entry, add_binary)
-    assert len(add_binary.call_args.args[0]) == 2
+    assert len(add_binary.call_args.args[0]) == 5
 
     add_buttons = MagicMock()
     await async_setup_buttons(hass, mock_config_entry, add_buttons)
@@ -293,7 +295,7 @@ async def test_sensor_setup_without_system_coordinator(
 
     await async_setup_sensors(hass, mock_config_entry, add_entities)
 
-    assert len(add_entities.call_args.args[0]) == 9
+    assert len(add_entities.call_args.args[0]) == 17
 
 
 async def test_update_platform_setup(hass, mock_config_entry) -> None:
@@ -307,3 +309,154 @@ async def test_update_platform_setup(hass, mock_config_entry) -> None:
 
     mock_config_entry.runtime_data = MagicMock(update_coordinator=None)
     await async_setup_update(hass, mock_config_entry, add_entities)
+
+
+def test_error_code_sensor_values(hass, mock_config_entry, wallbox_detail) -> None:
+    """Test the error code is exposed as a translated enum state."""
+    wallbox_detail["errorCode"] = "OVERHEAT"
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    sensor = WallboxSensor(coordinator, "123456", "errorCode", "Error code")
+    assert sensor.native_value == "overheat"
+    assert sensor.device_class == "enum"
+    assert sensor.options == ERROR_CODE_OPTIONS
+    assert "no_error" in ERROR_CODE_OPTIONS
+    assert "unknown_state" in ERROR_CODE_OPTIONS
+    assert sensor.translation_key == "error_code"
+    assert sensor._attr_unique_id == "wallbox_123456_errorCode"
+
+
+@pytest.mark.parametrize("value", [None, 0, ""])
+def test_error_code_sensor_no_error_values(
+    hass, mock_config_entry, wallbox_detail, value
+) -> None:
+    """Test empty error codes mean that no error is active."""
+    wallbox_detail["errorCode"] = value
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    sensor = WallboxSensor(coordinator, "123456", "errorCode", "Error code")
+    assert sensor.native_value == "no_error"
+    del wallbox_detail["errorCode"]
+    assert sensor.native_value == "no_error"
+
+
+def test_error_code_sensor_unknown_value(
+    hass, mock_config_entry, wallbox_detail
+) -> None:
+    """Test unknown firmware error codes do not produce invalid enum states."""
+    wallbox_detail["errorCode"] = "SOMETHING_NEW"
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    sensor = WallboxSensor(coordinator, "123456", "errorCode", "Error code")
+    assert sensor.native_value is None
+
+
+def test_line_sensor_values(hass, mock_config_entry, wallbox_detail) -> None:
+    """Test per-phase current (mA) and voltage (V) are scaled per the schema."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    for key, expected in (
+        ("lineCurrent1", 15.8),
+        ("lineCurrent2", 15.9),
+        ("lineCurrent3", 16.0),
+        ("lineVoltage1", 231),
+        ("lineVoltage2", 229),
+        ("lineVoltage3", 230),
+        ("totalPowerFactor", 98.7),
+    ):
+        sensor = WallboxSensor(coordinator, "123456", key, key)
+        assert sensor.native_value == pytest.approx(expected)
+
+
+def test_line_sensor_missing_lines(hass, mock_config_entry, wallbox_detail) -> None:
+    """Test missing or short line lists yield unknown values."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    sensor = WallboxSensor(coordinator, "123456", "lineCurrent3", "Current L3")
+    wallbox_detail["meter"]["lines"] = [{"current": 1000, "voltage": 230}]
+    assert sensor.native_value is None
+    del wallbox_detail["meter"]["lines"]
+    assert sensor.native_value is None
+    wallbox_detail["meter"]["lines"] = None
+    assert sensor.native_value is None
+    wallbox_detail["meter"]["lines"] = ["bad", None, "bad"]
+    assert sensor.native_value is None
+    del wallbox_detail["meter"]
+    assert sensor.native_value is None
+
+
+def test_line_and_power_factor_invalid_values(
+    hass, mock_config_entry, wallbox_detail
+) -> None:
+    """Test non-numeric line and power factor values yield unknown values."""
+    wallbox_detail["meter"]["lines"][0] = {"current": "bad", "voltage": "bad"}
+    wallbox_detail["meter"]["totalPowerFactor"] = "bad"
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    for key in ("lineCurrent1", "lineVoltage1", "totalPowerFactor"):
+        assert WallboxSensor(coordinator, "123456", key, key).native_value is None
+
+
+@pytest.mark.parametrize(
+    ("phases", "expected_lines"),
+    [(1, 1), (3, 3), (None, 3), (2, 3), ("bad", 3)],
+)
+def test_line_sensors_follow_phases_supported(
+    wallbox_detail, phases, expected_lines
+) -> None:
+    """Test only the phases a wallbox supports get per-phase sensors."""
+    wallbox_detail["meter"]["phasesSupported"] = phases
+    keys = {descr.key for descr in _definitions_for(wallbox_detail)}
+    for index in range(1, 4):
+        present = index <= expected_lines
+        assert (f"lineCurrent{index}" in keys) is present
+        assert (f"lineVoltage{index}" in keys) is present
+    assert {"state", "errorCode", "totalPowerFactor"} <= keys
+
+
+def test_new_sensor_metadata(hass, mock_config_entry, wallbox_detail) -> None:
+    """Test translation keys, placeholders, and default enablement."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    current = WallboxSensor(coordinator, "123456", "lineCurrent2", "Current L2")
+    assert current.translation_key == "line_current"
+    assert current.translation_placeholders == {"line": "L2"}
+    assert current.device_class == "current"
+    assert current.native_unit_of_measurement == "A"
+    assert current.entity_registry_enabled_default is True
+    voltage = WallboxSensor(coordinator, "123456", "lineVoltage3", "Voltage L3")
+    assert voltage.translation_key == "line_voltage"
+    assert voltage.translation_placeholders == {"line": "L3"}
+    assert voltage.device_class == "voltage"
+    assert voltage.native_unit_of_measurement == "V"
+    assert voltage.entity_registry_enabled_default is False
+    power_factor = WallboxSensor(
+        coordinator, "123456", "totalPowerFactor", "Power factor"
+    )
+    assert power_factor.device_class == "power_factor"
+    assert power_factor.native_unit_of_measurement == "%"
+    assert power_factor.entity_registry_enabled_default is False
+    # Translated entities must not carry a hardcoded English name.
+    assert "_attr_name" not in vars(current)
+
+
+@pytest.mark.parametrize(
+    ("key", "expected", "category"),
+    [
+        ("authorizationEnabled", True, "diagnostic"),
+        ("permanentlyLocked", False, "diagnostic"),
+        ("reserved", False, None),
+    ],
+)
+def test_new_binary_sensors(
+    hass, mock_config_entry, wallbox_detail, key, expected, category
+) -> None:
+    """Test authorization, permanent lock and reservation binary sensors."""
+    from custom_components.integration_keba_rest_api.binary_sensor import (
+        BINARY_SENSOR_DEFINITIONS,
+    )
+
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    description = BINARY_SENSOR_DEFINITIONS[key]
+    sensor = WallboxBinarySensor(coordinator, "123456", key, description)
+    assert sensor.is_on is expected
+    assert sensor.entity_category == category
+    assert sensor.translation_key is not None
+    assert sensor.device_class is None
+    assert "_attr_name" not in vars(sensor)
+    assert sensor.unique_id == f"wallbox_123456_{key}"
+    wallbox_detail[key] = not expected
+    assert sensor.is_on is (not expected)

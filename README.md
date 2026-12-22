@@ -77,6 +77,20 @@ the REST API version, package version, API device serial number, REST API
 changelog, and system-wide firmware update entity. Each discovered wallbox is
 represented by its own device, including its individual firmware version.
 
+Each wallbox device provides:
+
+- Sensors for charging state, maximum and offered current, phases, energy meter
+  value, active power, and temperature.
+- An **Error code** sensor. It shows the active KEBA error code, or
+  **No error** when the wallbox reports none.
+- **Current L1–L3** sensors with the current per phase. A single-phase wallbox
+  only gets L1.
+- **Voltage L1–L3** and **Power factor** sensors. These are disabled by
+  default; enable them in the entity settings if you need them.
+- Binary sensors for **Vehicle plugged in**, **Charging session active**, and
+  **Reserved**, plus the diagnostic binary sensors **Authorization required**
+  and **Cable permanently locked**.
+
 It also provides these Home Assistant actions:
 
 | Action | Description | Required target |

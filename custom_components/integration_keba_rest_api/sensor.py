@@ -12,8 +12,10 @@ from homeassistant.components.sensor import (  # type: ignore[import]
     SensorStateClass,
 )
 from homeassistant.const import (  # type: ignore[import]
+    PERCENTAGE,
     EntityCategory,
     UnitOfElectricCurrent,
+    UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
@@ -43,6 +45,43 @@ ENTITY_DESCRIPTIONS = (
     ),
 )
 
+
+# Values of the v2ErrorCode enum (openapi: components.schemas.v2ErrorCode),
+# lower-cased for Home Assistant enum states. The schema does not define a
+# value for "no active error", so empty values map to NO_ERROR.
+NO_ERROR = "no_error"
+_V2_ERROR_CODES = (
+    "TEMPERATURE_DERATING",
+    "POWER_CONTROL",
+    "ISO_COMMUNICATION_NOT_WORKING",
+    "PLUG_LOST",
+    "PLUG_UNDEFINED",
+    "OVERHEAT",
+    "LOCK_FAILED",
+    "OHMIC_LOAD",
+    "POWER_MISMATCH",
+    "IBN_MODE",
+    "SHORTCIRCUIT",
+    "CONFIGURATION_ERROR",
+    "HARDWARE_FAULT",
+    "VOLTAGE_OUT_OF_RANGE",
+    "OVERLOAD",
+    "PILOT_NOK",
+    "RCD",
+    "METERING_MALFUNCTION",
+    "CONTACTOR_FB_NOK",
+    "MISSIN_CFG",
+    "WATCHDOG_TRIGGERED",
+    "TEMPERATURE_THRESHOLD",
+    "WRONG_CONTACTOR_SWITCHING",
+    "FSM_STATE_CHANGE_FAILURE",
+    "UNKNOWN_STATE",
+)
+ERROR_CODE_OPTIONS: list[str] = [NO_ERROR, *(code.lower() for code in _V2_ERROR_CODES)]
+
+# meter.lines is positional: index 0 is L1. meter.phasesSupported is 1 or 3.
+_LINE_NUMBERS = (1, 2, 3)
+_LINE_KEY_PATTERN = re.compile(r"^line(Current|Voltage)([1-3])$")
 
 SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
     "state": SensorEntityDescription(
@@ -102,6 +141,45 @@ SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
         name=None,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    "errorCode": SensorEntityDescription(
+        key="errorCode",
+        translation_key="error_code",
+        device_class=SensorDeviceClass.ENUM,
+        options=ERROR_CODE_OPTIONS,
+    ),
+    **{
+        f"lineCurrent{line}": SensorEntityDescription(
+            key=f"lineCurrent{line}",
+            translation_key="line_current",
+            translation_placeholders={"line": f"L{line}"},
+            device_class=SensorDeviceClass.CURRENT,
+            native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+            suggested_display_precision=1,
+            state_class=SensorStateClass.MEASUREMENT,
+        )
+        for line in _LINE_NUMBERS
+    },
+    **{
+        f"lineVoltage{line}": SensorEntityDescription(
+            key=f"lineVoltage{line}",
+            translation_key="line_voltage",
+            translation_placeholders={"line": f"L{line}"},
+            device_class=SensorDeviceClass.VOLTAGE,
+            native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+            state_class=SensorStateClass.MEASUREMENT,
+            entity_registry_enabled_default=False,
+        )
+        for line in _LINE_NUMBERS
+    },
+    "totalPowerFactor": SensorEntityDescription(
+        key="totalPowerFactor",
+        translation_key="power_factor",
+        device_class=SensorDeviceClass.POWER_FACTOR,
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_registry_enabled_default=False,
+    ),
 }
 
 SYSTEM_INFO_KEYS = (
@@ -141,7 +219,7 @@ async def async_setup_entry(
             str(descr.name or ""),
         )
         for serial in coordinator.data
-        for descr in SENSOR_DEFINITIONS.values()
+        for descr in _definitions_for(coordinator.data[serial])
     ]
     update_coordinator = entry.runtime_data.update_coordinator
     if update_coordinator is not None:
@@ -167,7 +245,7 @@ async def async_setup_entry(
                     str(descr.name or ""),
                 )
                 for serial in added
-                for descr in SENSOR_DEFINITIONS.values()
+                for descr in _definitions_for(coordinator.data[serial])
             ]
             async_add_entities(new_entities)
             known = current
@@ -175,10 +253,53 @@ async def async_setup_entry(
     coordinator.async_add_listener(_update_entities)
 
 
+def _supported_lines(wallbox: dict) -> int:
+    """Return how many phase lines a wallbox reports (1 or 3, default 3)."""
+    meter = wallbox.get("meter")
+    phases = meter.get("phasesSupported") if isinstance(meter, dict) else None
+    return 1 if phases == 1 else len(_LINE_NUMBERS)
+
+
+def _definitions_for(wallbox: dict) -> list[SensorEntityDescription]:
+    """Return the sensor descriptions that apply to the given wallbox payload."""
+    lines = _supported_lines(wallbox)
+    definitions = []
+    for descr in SENSOR_DEFINITIONS.values():
+        match = _LINE_KEY_PATTERN.match(descr.key)
+        if match and int(match.group(2)) > lines:
+            continue
+        definitions.append(descr)
+    return definitions
+
+
+def _error_code(wallbox: dict) -> str | None:
+    """Map the v2ErrorCode value to an enum option; empty means no error."""
+    value = wallbox.get("errorCode")
+    if value in (None, 0, ""):
+        return NO_ERROR
+    option = str(value).lower()
+    return option if option in ERROR_CODE_OPTIONS else None
+
+
+def _line_value(wallbox: dict, key: str) -> Any | None:
+    """Return the scaled current (mA -> A) or voltage (V) of one phase line."""
+    match = _LINE_KEY_PATTERN.match(key)
+    lines = _safe_get_meter_value(wallbox, "lines")
+    if match is None or not isinstance(lines, list):
+        return None
+    index = int(match.group(2)) - 1
+    line = lines[index] if index < len(lines) else None
+    if not isinstance(line, dict):
+        return None
+    if match.group(1) == "Current":
+        return _safe_mul(line.get("current"), 0.001)
+    return _safe_mul(line.get("voltage"), 1)
+
+
 def _safe_get_meter_value(wb: dict, path: str) -> Any | None:
     """Return a value from the nested `meter` object or None if unavailable."""
-    meter = wb.get("meter") or {}
-    return meter.get(path)
+    meter = wb.get("meter")
+    return meter.get(path) if isinstance(meter, dict) else None
 
 
 def _safe_mul(value: Any | None, multiplier: float) -> Any | None:
@@ -209,16 +330,27 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
         super().__init__(coordinator)
         self.serial = serial
         self.key = key
+        descr = SENSOR_DEFINITIONS.get(key)
         if key == "firmware_version":
             self._attr_translation_key = key
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        elif descr is not None and descr.translation_key is not None:
+            self._attr_translation_key = descr.translation_key
+            if descr.translation_placeholders is not None:
+                self._attr_translation_placeholders = dict(
+                    descr.translation_placeholders
+                )
         else:
             self._attr_name = name
         self._attr_unique_id = f"wallbox_{serial}_{key}"
 
         # Apply device-specific metadata from our definitions when available
-        descr = SENSOR_DEFINITIONS.get(key)
         if descr is not None:
+            self._attr_entity_registry_enabled_default = (
+                descr.entity_registry_enabled_default
+            )
+            if descr.options is not None:
+                self._attr_options = list(descr.options)
             if getattr(descr, "native_unit_of_measurement", None) is not None:
                 self._attr_native_unit_of_measurement = descr.native_unit_of_measurement
             if getattr(descr, "suggested_unit_of_measurement", None) is not None:
@@ -259,8 +391,14 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
                 _safe_get_meter_value(s, "temperature"), 0.01
             ),
             "firmware_version": lambda s: s.get("firmwareVersion"),
+            "errorCode": _error_code,
+            "totalPowerFactor": lambda s: _safe_mul(
+                _safe_get_meter_value(s, "totalPowerFactor"), 0.1
+            ),
         }
 
+        if _LINE_KEY_PATTERN.match(self.key):
+            return _line_value(wb, self.key)
         func = mapping.get(self.key)
         return func(wb) if func else None
 

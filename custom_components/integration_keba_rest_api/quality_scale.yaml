@@ -132,13 +132,13 @@ rules:
     comment: "Evidence: sensor.py, binary_sensor.py, and button.py add listeners that compare serial sets and add entities for newly discovered wallboxes; test_platforms.py exercises this listener behavior."
   entity-category:
     status: todo
-    comment: "Evidence: system metadata and per-wallbox firmware sensors use the diagnostic category; remaining supporting entities still need review before this rule can be marked done."
+    comment: "Evidence: system metadata, per-wallbox firmware sensors, and the authorization and permanent-lock binary sensors use the diagnostic category; remaining supporting entities still need review before this rule can be marked done."
   entity-device-class:
     status: done
-    comment: "Evidence: sensor.py defines CURRENT/ENERGY/POWER/TEMPERATURE, binary_sensor.py defines PLUG/POWER, and update.py defines UpdateDeviceClass.FIRMWARE."
+    comment: "Evidence: sensor.py defines CURRENT/ENERGY/POWER/TEMPERATURE/VOLTAGE/POWER_FACTOR/ENUM, binary_sensor.py defines PLUG/POWER, and update.py defines UpdateDeviceClass.FIRMWARE. The authorization, permanent-lock and reservation binary sensors have no fitting device class (LOCK has inverted semantics)."
   entity-disabled-by-default:
     status: todo
-    comment: "Evidence: no entity descriptions set entity_registry_enabled_default=False, and no entity setup code explicitly disables low-use diagnostics."
+    comment: "Evidence: per-phase voltage and power factor sensors set entity_registry_enabled_default=False; the remaining entities still need review before this rule can be marked done."
   entity-translations:
     status: todo
     comment: "Evidence: system metadata and per-wallbox firmware sensors have translated names, and buttons use translation keys; existing wallbox sensors and binary sensors still use literal names."

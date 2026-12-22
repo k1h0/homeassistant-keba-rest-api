@@ -47,8 +47,18 @@ def wallbox_detail() -> dict:
             "totalActivePower": 7400,
             "currentOffered": 16000,
             "temperature": 3500,
+            "totalPowerFactor": 987,
+            "phasesSupported": 3,
+            "lines": [
+                {"socketPhase": "L1", "current": 15800, "voltage": 231},
+                {"socketPhase": "L2", "current": 15900, "voltage": 229},
+                {"socketPhase": "L3", "current": 16000, "voltage": 230},
+            ],
         },
-        "errorCode": 0,
+        "errorCode": None,
+        "authorizationEnabled": True,
+        "permanentlyLocked": False,
+        "reserved": False,
     }
 
 
