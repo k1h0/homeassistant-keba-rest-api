@@ -254,7 +254,11 @@ Unique IDs: `{entry_id}_pv_status`, `{entry_id}_pv_time_left`, `{entry_id}_stop_
 - [x] FAIL prüfen → implementieren → PASS prüfen
 - [x] Vollständige Checks; README (Aktionen, Entitäten), `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
 - [x] Commit `feat: add PV status sensors and boost actions`
-- [ ] Live-Prüfung mit `./scripts/develop`, nur mitlesen: `pvstatus` ansehen. **Boost nicht auslösen**, weil die Wallbox in Betrieb ist.
+- [x] Live-Prüfung mit `./scripts/develop`, nur mitlesen. **Boost nicht ausgelöst**, weil die Wallbox in Betrieb ist. Ergebnis:
+  - `pvstatus` antwortet mit 200 und `{"pvStatus": "PV_NONE", "timeLeftSec": 0}`. Ohne laufende PV-Session meldet die Wallbox also `0` und lässt das Feld nicht weg.
+  - Die Entitäten am Gerät KEBA System werden angelegt.
+  - Die Aktionen `start_boost` und `stop_boost` werden registriert.
+  - Offen: Ob die Wallbox einen Boost bei deaktiviertem PV mit `REJECTED` (HTTP 200) oder mit 400 ablehnt, lässt sich nur durch Auslösen prüfen. Beide Fälle werden als Fehler gemeldet.
 
 ## Schritt 3 (Skizze): Ladesteuerung
 
