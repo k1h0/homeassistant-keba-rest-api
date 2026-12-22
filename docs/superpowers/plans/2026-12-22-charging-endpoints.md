@@ -130,6 +130,8 @@ Ergebnis der Schema-Prüfung (`v2Session`, `GET /v2/sessions`):
 
 Abfrage pro Wallbox und Poll: `GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE&orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<sn>`. Die Antwort ist `{"sessions": [...]}`. Ist die Liste leer, gibt es noch keinen Ladevorgang.
 
+Benennung (Entscheidung vom 2026-12-22): Die deutschen Namen verwenden „Ladesitzung“ (z. B. „Dauer Ladesitzung“), weil `duration` die gesamte Zeit vom Beginn bis zum Ende der Session misst, einschließlich Pausen. Die reine Ladezeit ist das nicht. Die Dauer wird in Stunden angezeigt.
+
 Unique IDs: `wallbox_{serial}_sessionEnergy`, `…_sessionDuration`, `…_sessionStart`, `…_sessionEnd`, `…_sessionStatus`, `…_sessionTerminationReason`, `…_sessionTokenId`, `…_sessionTotalPrice`.
 
 ### Review Focus (Schritt 1)

@@ -151,19 +151,19 @@
                 "name": "Leistungsfaktor"
             },
             "session_energy": {
-                "name": "Energie Ladevorgang"
+                "name": "Energie Ladesitzung"
             },
             "session_duration": {
-                "name": "Dauer Ladevorgang"
+                "name": "Dauer Ladesitzung"
             },
             "session_start": {
-                "name": "Beginn Ladevorgang"
+                "name": "Beginn Ladesitzung"
             },
             "session_end": {
-                "name": "Ende Ladevorgang"
+                "name": "Ende Ladesitzung"
             },
             "session_status": {
-                "name": "Status Ladevorgang",
+                "name": "Status Ladesitzung",
                 "state": {
                     "initiated": "Gestartet",
                     "pwm_charging": "Lädt",
@@ -172,7 +172,7 @@
                 }
             },
             "session_termination_reason": {
-                "name": "Grund für Ende des Ladevorgangs",
+                "name": "Grund für Ende der Ladesitzung",
                 "state": {
                     "unplug_ev": "Fahrzeug abgesteckt",
                     "socket_failure": "Fehler der Ladedose",
@@ -193,10 +193,10 @@
                 }
             },
             "session_token_id": {
-                "name": "Token Ladevorgang"
+                "name": "Token Ladesitzung"
             },
             "session_total_price": {
-                "name": "Kosten Ladevorgang"
+                "name": "Kosten Ladesitzung"
             }
         },
         "binary_sensor": {
