@@ -417,3 +417,24 @@ async def test_wallbox_coordinator_max_current_profile_error(
     data = await coordinator._async_update_data()
     assert "123456" in data
     assert coordinator.max_current_profile is None
+
+
+async def test_wallbox_coordinator_ocpp_status(hass, mock_config_entry, mock_api):
+    """Test the OCPP status is stored and reset to None on errors."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert coordinator.ocpp_status is None
+    await coordinator._async_update_data()
+    assert coordinator.ocpp_status == "STOPPED"
+    mock_api.async_get_ocpp_status.side_effect = KebaRestIntegrationApiClientError(
+        "500"
+    )
+    data = await coordinator._async_update_data()
+    assert "123456" in data
+    assert coordinator.ocpp_status is None

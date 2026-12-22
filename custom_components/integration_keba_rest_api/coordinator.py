@@ -35,6 +35,7 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
     # System-wide PV status; kept outside `data`, which maps serial -> wallbox.
     pv_status: dict | None = None
     max_current_profile: dict | None = None
+    ocpp_status: str | None = None
 
     async def _async_update_data(self) -> dict:
         """Return mapping serial -> wallbox payload dict."""
@@ -78,6 +79,7 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
                 )
         self.pv_status = await self._async_get_pv_status()
         self.max_current_profile = await self._async_get_max_current_profile()
+        self.ocpp_status = await self._async_get_ocpp_status()
         self.logger.debug(
             "Received updated values. data: %s, pv_status: %s, max_current_profile: %s",
             data,
@@ -110,6 +112,14 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
             return await client.async_get_max_current_profile()
         except KebaRestIntegrationApiClientError as exc:
             self.logger.debug("Error fetching max current profile: %s", exc)
+            return None
+
+    async def _async_get_ocpp_status(self) -> str | None:
+        """Return the OCPP backend status, or None if it cannot be read."""
+        try:
+            return await self.config_entry.runtime_data.client.async_get_ocpp_status()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Error fetching OCPP status: %s", exc)
             return None
 
     async def _async_get_latest_session(self, serial: str) -> dict | None:

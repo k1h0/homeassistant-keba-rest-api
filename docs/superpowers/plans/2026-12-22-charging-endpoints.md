@@ -370,9 +370,9 @@ Entscheidungen (mit dem Nutzer abgestimmt):
 
 - [x] Failing Tests für das Lesen des Profils → implementieren → Commit `feat: fetch station max current profile`
 - [x] Live (nur gelesen): `404` ohne Profil, nur `MaxAvailableCurrentProfile` vorhanden
-- [ ] Failing Tests: `test_set_max_current_payload`, `test_delete_profile_request`, `test_profile_writes_rejected_raise`, `test_get_ocpp_status`, `test_wallbox_coordinator_ocpp_status`
-- [ ] FAIL prüfen → implementieren → PASS prüfen
-- [ ] Commit `feat: add max current profile write and OCPP status calls`
+- [x] Failing Tests: `test_set_max_current_payload`, `test_delete_profile_request`, `test_profile_writes_rejected_raise`, `test_get_ocpp_status`, `test_wallbox_coordinator_ocpp_status`
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Commit `feat: add max current profile write and OCPP status calls`
 
 ### Task 4.2: Number, Button und Sperrlogik
 

@@ -8,7 +8,7 @@ import socket
 import ssl
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import urlencode, urlparse
+from urllib.parse import quote, urlencode, urlparse
 
 import aiohttp  # type: ignore[import]
 
@@ -45,6 +45,15 @@ def _verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
 
 _ACCEPTED = "ACCEPTED"
 _SUPPORTED_PHASE_COUNTS = (1, 3)
+_ALL_DAYS = [
+    "MONDAY",
+    "TUESDAY",
+    "WEDNESDAY",
+    "THURSDAY",
+    "FRIDAY",
+    "SATURDAY",
+    "SUNDAY",
+]
 
 
 def _raise_if_not_accepted(resp: Any) -> None:
@@ -171,6 +180,61 @@ class KebaRestIntegrationApiClient:
             url=self._url + "/v2/profiles/chargepointmaxprofilezero",
         )
         return resp if isinstance(resp, dict) else None
+
+    async def async_set_max_current(self, current_a: int) -> Any:
+        """
+        Limit the station to current_a ampere, all day on every day.
+
+        API: POST /v2/profiles/chargepointmaxprofilezero with V2ProfileItemList
+        Contract: docs/keba-rest-api/openapi_pretty.json (200 v2Profile or
+        202 V2ResponseMessage). numberOfPhases is omitted so the phases in use
+        stay unchanged.
+        """
+        resp = await self._api_wrapper(
+            method="post",
+            url=self._url + "/v2/profiles/chargepointmaxprofilezero",
+            data={
+                "profileItems": [
+                    {
+                        "startTime": "00:00:00",
+                        "stopTime": "24:00:00",
+                        "maxCurrentOffered": current_a * 1000,
+                        "daysOfWeek": list(_ALL_DAYS),
+                    }
+                ]
+            },
+        )
+        _raise_if_not_accepted(resp)
+        return resp
+
+    async def async_delete_profile(self, name: str) -> Any:
+        """
+        Delete a charging profile by its unique name.
+
+        API: DELETE /v2/profiles/{name}
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2ResponseMessage)
+        """
+        resp = await self._api_wrapper(
+            method="delete",
+            url=self._url + "/v2/profiles/" + quote(name, safe=""),
+        )
+        _raise_if_not_accepted(resp)
+        return resp
+
+    async def async_get_ocpp_status(self) -> str | None:
+        """
+        Get the status of the OCPP backend connection.
+
+        API: GET /v2/configs/ocpp/status
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2HostStatus with
+        status ONLINE, OFFLINE, STOPPED or PENDING)
+        """
+        resp = await self._api_wrapper(
+            method="get",
+            url=self._url + "/v2/configs/ocpp/status",
+        )
+        status = resp.get("status") if isinstance(resp, dict) else None
+        return status if isinstance(status, str) else None
 
     async def async_start_boost(self, duration: int) -> Any:
         """

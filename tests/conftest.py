@@ -128,6 +128,9 @@ def mock_api(wallbox_detail: dict, session_detail: dict) -> MagicMock:
             ],
         }
     )
+    client.async_get_ocpp_status = AsyncMock(return_value="STOPPED")
+    client.async_set_max_current = AsyncMock(return_value={"name": "CPMP0"})
+    client.async_delete_profile = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
     client.async_start_boost = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
     client.async_stop_boost = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
     client.async_get_api_version = AsyncMock(return_value="2.5.0")
