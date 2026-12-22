@@ -107,6 +107,17 @@
       "power_factor": {
         "name": "Power factor"
       }
+    },
+    "binary_sensor": {
+      "authorization_enabled": {
+        "name": "Authorization required"
+      },
+      "permanently_locked": {
+        "name": "Cable permanently locked"
+      },
+      "reserved": {
+        "name": "Reserved"
+      }
     }
   }
 }

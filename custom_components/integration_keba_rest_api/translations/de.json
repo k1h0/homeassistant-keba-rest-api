@@ -150,6 +150,17 @@
             "power_factor": {
                 "name": "Leistungsfaktor"
             }
+        },
+        "binary_sensor": {
+            "authorization_enabled": {
+                "name": "Autorisierung erforderlich"
+            },
+            "permanently_locked": {
+                "name": "Kabel dauerhaft verriegelt"
+            },
+            "reserved": {
+                "name": "Reserviert"
+            }
         }
     }
 }

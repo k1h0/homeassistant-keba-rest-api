@@ -76,6 +76,13 @@ The wallbox detail object is the primary source for entities.
 | `meter.totalActivePower` | Power sensor | API unit is mW; current implementation scales by `0.001` |
 | `meter.currentOffered` | Current sensor | API unit is mA; current implementation scales by `0.001` |
 | `meter.temperature` | Temperature sensor | API unit is hundredths of a degree Celsius; current implementation scales by `0.01` |
+| `errorCode` | Error code enum sensor (also an entity attribute) | Enum is defined by `v2ErrorCode`; empty values (`null`, missing, `0`, `""`) map to `no_error`, unknown values to an unknown state |
+| `meter.lines[i].current` | Per-phase current sensors L1–L3 | API unit is mA; scaled by `0.001`. Lines are positional (index 0 = L1); only `meter.phasesSupported` lines (1 or 3, default 3) get sensors |
+| `meter.lines[i].voltage` | Per-phase voltage sensors L1–L3 (disabled by default) | API unit is V; not scaled |
+| `meter.totalPowerFactor` | Power factor sensor (disabled by default) | API unit is cos phi × 10³; scaled by `0.1` to percent |
+| `authorizationEnabled` | Diagnostic binary sensor | Missing values are treated as false |
+| `permanentlyLocked` | Diagnostic binary sensor | No `lock` device class, because Home Assistant reads `on` as unlocked |
+| `reserved` | Binary sensor | Missing values are treated as false |
 
 Confirm units in the generated OpenAPI schemas before adding a new sensor.
 Do not infer a unit from a field name alone.

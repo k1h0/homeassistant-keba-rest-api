@@ -263,7 +263,7 @@ async def test_platform_setup_and_dynamic_entities(
 
     add_binary = MagicMock()
     await async_setup_binary_sensors(hass, mock_config_entry, add_binary)
-    assert len(add_binary.call_args.args[0]) == 2
+    assert len(add_binary.call_args.args[0]) == 5
 
     add_buttons = MagicMock()
     await async_setup_buttons(hass, mock_config_entry, add_buttons)
@@ -431,3 +431,32 @@ def test_new_sensor_metadata(hass, mock_config_entry, wallbox_detail) -> None:
     assert power_factor.entity_registry_enabled_default is False
     # Translated entities must not carry a hardcoded English name.
     assert "_attr_name" not in vars(current)
+
+
+@pytest.mark.parametrize(
+    ("key", "expected", "category"),
+    [
+        ("authorizationEnabled", True, "diagnostic"),
+        ("permanentlyLocked", False, "diagnostic"),
+        ("reserved", False, None),
+    ],
+)
+def test_new_binary_sensors(
+    hass, mock_config_entry, wallbox_detail, key, expected, category
+) -> None:
+    """Test authorization, permanent lock and reservation binary sensors."""
+    from custom_components.integration_keba_rest_api.binary_sensor import (
+        BINARY_SENSOR_DEFINITIONS,
+    )
+
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    description = BINARY_SENSOR_DEFINITIONS[key]
+    sensor = WallboxBinarySensor(coordinator, "123456", key, description)
+    assert sensor.is_on is expected
+    assert sensor.entity_category == category
+    assert sensor.translation_key is not None
+    assert sensor.device_class is None
+    assert "_attr_name" not in vars(sensor)
+    assert sensor.unique_id == f"wallbox_123456_{key}"
+    wallbox_detail[key] = not expected
+    assert sensor.is_on is (not expected)

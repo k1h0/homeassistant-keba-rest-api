@@ -74,7 +74,7 @@ Unique IDs folgen dem bestehenden Muster `wallbox_{serial}_{key}`. Die Schlüsse
 - Produces: `ERROR_CODE_OPTIONS: list[str]`, `_definitions_for(wallbox: dict) -> list[SensorEntityDescription]` in `sensor.py`. Die Setup-Funktion und der Listener für neue Wallboxen verwenden beide `_definitions_for`.
 - `WallboxSensor.__init__` übernimmt zusätzlich `translation_key`, `entity_category`, `entity_registry_enabled_default`, `options` und `translation_placeholders` aus der Description. Ist ein `translation_key` gesetzt, wird kein `_attr_name` gesetzt.
 
-- [ ] **Step 1: Failing Tests schreiben**
+- [x] **Step 1: Failing Tests schreiben**
   - `test_error_code_sensor_values`: `errorCode="OVERHEAT"` ergibt `native_value == "overheat"`, Device-Class ENUM, und `"no_error"` steht in den Optionen.
   - `test_error_code_sensor_no_error_values`: `None`, fehlendes Feld, `0` und `""` ergeben jeweils `"no_error"`.
   - `test_error_code_sensor_unknown_value`: `"SOMETHING_NEW"` ergibt `None`.
@@ -84,11 +84,11 @@ Unique IDs folgen dem bestehenden Muster `wallbox_{serial}_{key}`. Die Schlüsse
   - `test_line_sensors_follow_phases_supported`: Bei `phasesSupported=1` erzeugt `_definitions_for` keine `lineCurrent2/3`- und `lineVoltage2/3`-Sensoren. Bei `3` oder fehlendem Wert werden alle angelegt.
   - `test_new_sensor_metadata`: Spannung und Leistungsfaktor haben `entity_registry_enabled_default is False`, und `translation_key`/`translation_placeholders` sind gesetzt (`{"line": "L2"}`).
   - In `test_platform_setup_and_dynamic_entities` die erwartete Sensoranzahl von 13 auf 21 anpassen (9 + 8 neue pro Wallbox + 4 System).
-- [ ] **Step 2: Tests laufen lassen, FAIL erwartet**
+- [x] **Step 2: Tests laufen lassen, FAIL erwartet**
   `pytest tests/components/integration_keba_rest_api/test_platforms.py -v`
-- [ ] **Step 3: Implementieren.** Die Definitionen kommen in `SENSOR_DEFINITIONS`, das Mapping für `native_value` wird ergänzt. Translation-Keys: `error_code` (mit `state`-Übersetzungen für alle Optionen), `line_current` („Current {line}“ / „Strom {line}“), `line_voltage` („Voltage {line}“ / „Spannung {line}“), `power_factor`.
-- [ ] **Step 4: Tests laufen lassen, PASS erwartet**
-- [ ] **Step 5: Commit** `feat: add error code, per-phase and power factor sensors`
+- [x] **Step 3: Implementieren.** Die Definitionen kommen in `SENSOR_DEFINITIONS`, das Mapping für `native_value` wird ergänzt. Translation-Keys: `error_code` (mit `state`-Übersetzungen für alle Optionen), `line_current` („Current {line}“ / „Strom {line}“), `line_voltage` („Voltage {line}“ / „Spannung {line}“), `power_factor`.
+- [x] **Step 4: Tests laufen lassen, PASS erwartet**
+- [x] **Step 5: Commit** `feat: add error code, per-phase and power factor sensors`
 
 ### Task 0.2: Binärsensoren für Autorisierung, Dauerverriegelung und Reservierung
 
@@ -101,15 +101,15 @@ Unique IDs folgen dem bestehenden Muster `wallbox_{serial}_{key}`. Die Schlüsse
 **Interfaces:**
 - `WallboxBinarySensor.__init__` setzt `_attr_name` nur dann, wenn die Description keinen `translation_key` hat.
 
-- [ ] **Step 1: Failing Tests schreiben**
+- [x] **Step 1: Failing Tests schreiben**
   - `test_new_binary_sensors`: `authorizationEnabled` ist an, `permanentlyLocked` und `reserved` sind aus. Die beiden ersten haben die Kategorie `EntityCategory.DIAGNOSTIC`, und `translation_key` ist gesetzt.
   - In `test_platform_setup_and_dynamic_entities` die erwartete Anzahl der Binärsensoren von 2 auf 5 anpassen.
-- [ ] **Step 2: Tests laufen lassen, FAIL erwartet**
-- [ ] **Step 3: Drei Descriptions in `BINARY_SENSOR_DEFINITIONS` ergänzen, Übersetzungen hinzufügen**
-- [ ] **Step 4: Vollständige Checks:** `ruff check .`, `mypy custom_components`, `pytest --cov=... --cov-report=term-missing`. Jedes Modul muss über 95 % liegen.
-- [ ] **Step 5:** In `quality_scale.yaml` die Evidence von `entity-device-class` und `entity-disabled-by-default` aktualisieren. Den Status nur ändern, wenn die Regel vollständig erfüllt ist.
-- [ ] **Step 6:** Die neuen Entitäten in der README-Entitätsliste dokumentieren und in `docs/keba-rest-api/integration_mapping.md` das Mapping ergänzen.
-- [ ] **Step 7: Commit** `feat: add authorization, permanent lock and reservation binary sensors`
+- [x] **Step 2: Tests laufen lassen, FAIL erwartet**
+- [x] **Step 3: Drei Descriptions in `BINARY_SENSOR_DEFINITIONS` ergänzen, Übersetzungen hinzufügen**
+- [x] **Step 4: Vollständige Checks:** `ruff check .`, `mypy custom_components`, `pytest --cov=... --cov-report=term-missing`. Jedes Modul muss über 95 % liegen.
+- [x] **Step 5:** In `quality_scale.yaml` die Evidence von `entity-device-class` und `entity-disabled-by-default` aktualisieren. Den Status nur ändern, wenn die Regel vollständig erfüllt ist.
+- [x] **Step 6:** Die neuen Entitäten in der README-Entitätsliste dokumentieren und in `docs/keba-rest-api/integration_mapping.md` das Mapping ergänzen.
+- [x] **Step 7: Commit** `feat: add authorization, permanent lock and reservation binary sensors`
 
 ---
 

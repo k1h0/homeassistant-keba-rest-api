@@ -9,6 +9,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.const import EntityCategory
 
 from .entity import KebaRestIntegrationEntity, wallbox_device_info
 
@@ -32,6 +33,21 @@ BINARY_SENSOR_DEFINITIONS: dict[str, BinarySensorEntityDescription] = {
         key="sessionActive",
         name="Charging Session Active",
         device_class=BinarySensorDeviceClass.POWER,
+    ),
+    "authorizationEnabled": BinarySensorEntityDescription(
+        key="authorizationEnabled",
+        translation_key="authorization_enabled",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    # No LOCK device class: HA treats "on" as unlocked, the API flag means locked.
+    "permanentlyLocked": BinarySensorEntityDescription(
+        key="permanentlyLocked",
+        translation_key="permanently_locked",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "reserved": BinarySensorEntityDescription(
+        key="reserved",
+        translation_key="reserved",
     ),
 }
 
@@ -88,7 +104,8 @@ class WallboxBinarySensor(KebaRestIntegrationEntity, BinarySensorEntity):
         self.serial = serial
         self.key = key
         self.entity_description = entity_description
-        self._attr_name = str(entity_description.name)
+        if entity_description.translation_key is None:
+            self._attr_name = str(entity_description.name)
         self._attr_unique_id = f"wallbox_{serial}_{key}"
 
         self._attr_device_info = wallbox_device_info(coordinator, serial)
