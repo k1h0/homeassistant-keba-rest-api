@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (  # type: ignore[import]
@@ -19,6 +20,7 @@ from homeassistant.const import (  # type: ignore[import]
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
+    UnitOfTime,
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -78,6 +80,28 @@ _V2_ERROR_CODES = (
     "UNKNOWN_STATE",
 )
 ERROR_CODE_OPTIONS: list[str] = [NO_ERROR, *(code.lower() for code in _V2_ERROR_CODES)]
+
+# v2SessionStatus and v2TerminationReason (openapi: components.schemas),
+# lower-cased for Home Assistant enum states.
+SESSION_STATUS_OPTIONS: list[str] = ["initiated", "pwm_charging", "blocked", "closed"]
+TERMINATION_REASON_OPTIONS: list[str] = [
+    "unplug_ev",
+    "socket_failure",
+    "local",
+    "remote",
+    "socket_fw_update",
+    "socket_heartbeat_timeout",
+    "socket_reboot",
+    "power_loss",
+    "hard_reset",
+    "soft_reset",
+    "unlock_connector",
+    "de_authorized",
+    "user_terminated_rfid",
+    "user_terminated_smarthome",
+    "user_terminated_payment_terminal",
+    "force_close",
+]
 
 # meter.lines is positional: index 0 is L1. meter.phasesSupported is 1 or 3.
 _LINE_NUMBERS = (1, 2, 3)
@@ -179,6 +203,57 @@ SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
         suggested_display_precision=1,
         state_class=SensorStateClass.MEASUREMENT,
         entity_registry_enabled_default=False,
+    ),
+    "sessionEnergy": SensorEntityDescription(
+        key="sessionEnergy",
+        translation_key="session_energy",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
+        suggested_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+    ),
+    "sessionDuration": SensorEntityDescription(
+        key="sessionDuration",
+        translation_key="session_duration",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+    ),
+    "sessionStart": SensorEntityDescription(
+        key="sessionStart",
+        translation_key="session_start",
+        device_class=SensorDeviceClass.TIMESTAMP,
+    ),
+    "sessionEnd": SensorEntityDescription(
+        key="sessionEnd",
+        translation_key="session_end",
+        device_class=SensorDeviceClass.TIMESTAMP,
+    ),
+    "sessionStatus": SensorEntityDescription(
+        key="sessionStatus",
+        translation_key="session_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=SESSION_STATUS_OPTIONS,
+    ),
+    "sessionTerminationReason": SensorEntityDescription(
+        key="sessionTerminationReason",
+        translation_key="session_termination_reason",
+        device_class=SensorDeviceClass.ENUM,
+        options=TERMINATION_REASON_OPTIONS,
+    ),
+    "sessionTokenId": SensorEntityDescription(
+        key="sessionTokenId",
+        translation_key="session_token_id",
+    ),
+    # The unit is set per entity from the Home Assistant currency; the API
+    # returns a plain number without currency.
+    "sessionTotalPrice": SensorEntityDescription(
+        key="sessionTotalPrice",
+        translation_key="session_total_price",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=2,
     ),
 }
 
@@ -296,6 +371,47 @@ def _line_value(wallbox: dict, key: str) -> Any | None:
     return _safe_mul(line.get("voltage"), 1)
 
 
+def _session(wallbox: dict) -> dict:
+    """Return the latest session of a wallbox, or an empty dict."""
+    session = wallbox.get("lastSession")
+    return session if isinstance(session, dict) else {}
+
+
+def _session_enum(wallbox: dict, field: str, options: list[str]) -> str | None:
+    """Map a session enum field to a lower-case option, or None if unknown."""
+    value = _session(wallbox).get(field)
+    if not isinstance(value, str):
+        return None
+    option = value.lower()
+    return option if option in options else None
+
+
+def _session_timestamp(wallbox: dict, field: str) -> datetime | None:
+    """Convert a session timestamp in milliseconds to an aware UTC datetime."""
+    seconds = _safe_mul(_session(wallbox).get(field), 0.001)
+    if seconds is None:
+        return None
+    try:
+        return datetime.fromtimestamp(seconds, UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _session_energy(wallbox: dict) -> float | None:
+    """Return the session energy in Wh (energyConsumed is in mWh)."""
+    session = _session(wallbox)
+    energy = _safe_mul(session.get("energyConsumed"), 0.001)
+    if energy is None:
+        energy = _safe_mul(session.get("energyConsumedInKwh"), 1000)
+    return energy
+
+
+def _session_token_id(wallbox: dict) -> str | None:
+    """Return the token that authorized the session, if any."""
+    token = _session(wallbox).get("tokenId")
+    return token if isinstance(token, str) and token else None
+
+
 def _safe_get_meter_value(wb: dict, path: str) -> Any | None:
     """Return a value from the nested `meter` object or None if unavailable."""
     meter = wb.get("meter")
@@ -351,6 +467,8 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
             )
             if descr.options is not None:
                 self._attr_options = list(descr.options)
+            if descr.device_class == SensorDeviceClass.MONETARY:
+                self._attr_native_unit_of_measurement = coordinator.hass.config.currency
             if getattr(descr, "native_unit_of_measurement", None) is not None:
                 self._attr_native_unit_of_measurement = descr.native_unit_of_measurement
             if getattr(descr, "suggested_unit_of_measurement", None) is not None:
@@ -395,6 +513,18 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
             "totalPowerFactor": lambda s: _safe_mul(
                 _safe_get_meter_value(s, "totalPowerFactor"), 0.1
             ),
+            "sessionEnergy": _session_energy,
+            "sessionDuration": lambda s: _safe_mul(_session(s).get("duration"), 0.001),
+            "sessionStart": lambda s: _session_timestamp(s, "startDate"),
+            "sessionEnd": lambda s: _session_timestamp(s, "endDate"),
+            "sessionStatus": lambda s: _session_enum(
+                s, "status", SESSION_STATUS_OPTIONS
+            ),
+            "sessionTerminationReason": lambda s: _session_enum(
+                s, "terminationReason", TERMINATION_REASON_OPTIONS
+            ),
+            "sessionTokenId": _session_token_id,
+            "sessionTotalPrice": lambda s: _safe_mul(_session(s).get("totalPrice"), 1),
         }
 
         if _LINE_KEY_PATTERN.match(self.key):

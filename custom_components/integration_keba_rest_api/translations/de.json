@@ -149,6 +149,54 @@
             },
             "power_factor": {
                 "name": "Leistungsfaktor"
+            },
+            "session_energy": {
+                "name": "Energie Ladevorgang"
+            },
+            "session_duration": {
+                "name": "Dauer Ladevorgang"
+            },
+            "session_start": {
+                "name": "Beginn Ladevorgang"
+            },
+            "session_end": {
+                "name": "Ende Ladevorgang"
+            },
+            "session_status": {
+                "name": "Status Ladevorgang",
+                "state": {
+                    "initiated": "Gestartet",
+                    "pwm_charging": "Lädt",
+                    "blocked": "Blockiert",
+                    "closed": "Abgeschlossen"
+                }
+            },
+            "session_termination_reason": {
+                "name": "Grund für Ende des Ladevorgangs",
+                "state": {
+                    "unplug_ev": "Fahrzeug abgesteckt",
+                    "socket_failure": "Fehler der Ladedose",
+                    "local": "Lokal beendet",
+                    "remote": "Ferngesteuert beendet",
+                    "socket_fw_update": "Firmware-Update",
+                    "socket_heartbeat_timeout": "Heartbeat-Zeitüberschreitung",
+                    "socket_reboot": "Neustart der Wallbox",
+                    "power_loss": "Stromausfall",
+                    "hard_reset": "Hard-Reset",
+                    "soft_reset": "Soft-Reset",
+                    "unlock_connector": "Stecker entriegelt",
+                    "de_authorized": "Autorisierung entzogen",
+                    "user_terminated_rfid": "Per RFID beendet",
+                    "user_terminated_smarthome": "Per Smart Home beendet",
+                    "user_terminated_payment_terminal": "Per Bezahlterminal beendet",
+                    "force_close": "Zwangsweise beendet"
+                }
+            },
+            "session_token_id": {
+                "name": "Token Ladevorgang"
+            },
+            "session_total_price": {
+                "name": "Kosten Ladevorgang"
             }
         },
         "binary_sensor": {

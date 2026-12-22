@@ -151,15 +151,15 @@ Unique IDs: `wallbox_{serial}_sessionEnergy`, `…_sessionDuration`, `…_sessio
 - Produces: `KebaRestIntegrationApiClient.async_get_latest_session(serial_number: str) -> dict | None`. Die Query wird mit `urllib.parse.urlencode` gebaut.
 - Produces: Das Detail-Dict jeder Wallbox im Coordinator bekommt den Schlüssel `"lastSession"` (`dict | None`).
 
-- [ ] **Step 1: Failing Tests schreiben**
+- [x] **Step 1: Failing Tests schreiben**
   - `test_get_latest_session_query`: Die URL enthält `offset=0`, `limit=1`, `orderField=SESSION_START_DATE`, `orderDir=DESC` und `filters=SOCKET_SERIAL_NUMBER%3D12+3%2F4` (bei Seriennummer `12 3/4`). Rückgabe ist der erste Eintrag.
   - `test_get_latest_session_empty_or_invalid`: `{"sessions": []}`, `{}`, `"x"` und `{"sessions": ["x"]}` ergeben `None`.
   - `test_wallbox_coordinator_success` erweitern: Das Ergebnis enthält `lastSession == session_detail`.
   - `test_wallbox_coordinator_session_error_keeps_previous`: Der erste Poll liefert eine Session, der zweite wirft `KebaRestIntegrationApiClientError`. Erwartet wird, dass `lastSession` gleich bleibt. Ohne vorige Daten ist es `None`.
-- [ ] **Step 2: FAIL prüfen**
-- [ ] **Step 3: Implementieren**
-- [ ] **Step 4: PASS prüfen**
-- [ ] **Step 5: Commit** `feat: fetch latest charging session per wallbox`
+- [x] **Step 2: FAIL prüfen**
+- [x] **Step 3: Implementieren**
+- [x] **Step 4: PASS prüfen**
+- [x] **Step 5: Commit** `feat: fetch latest charging session per wallbox`
 
 ### Task 1.2: Sensoren für den Ladevorgang
 
@@ -171,16 +171,16 @@ Unique IDs: `wallbox_{serial}_sessionEnergy`, `…_sessionDuration`, `…_sessio
 - Consumes: `wb["lastSession"]` aus Task 1.1.
 - Produces: `SESSION_STATUS_OPTIONS`, `TERMINATION_REASON_OPTIONS: list[str]` in `sensor.py`.
 
-- [ ] **Step 1: Failing Tests schreiben**
+- [x] **Step 1: Failing Tests schreiben**
   - `test_session_sensor_values`: Aus `energyConsumed=12345678` wird 12345.678 Wh. Aus `duration=5400000` werden 5400 s. `startDate=1766390400000` ergibt `datetime(2025, 12, 22, 8, 0, tzinfo=UTC)`. `status="CLOSED"` ergibt `"closed"`, `terminationReason="UNPLUG_EV"` ergibt `"unplug_ev"`. `tokenId` wird übernommen, `totalPrice=3.7` ergibt 3.7 mit Einheit `hass.config.currency`.
   - `test_session_energy_fallback_kwh`: Fehlt `energyConsumed`, ergibt `energyConsumedInKwh=1.5` den Wert 1500 Wh.
   - `test_session_sensors_ongoing`, `test_session_sensors_without_session`, `test_session_enum_unknown_values` wie im Review Focus beschrieben.
   - `test_platform_setup_and_dynamic_entities`: erwartete Sensoranzahl 21 → 29. `test_sensor_setup_without_system_coordinator`: 17 → 25.
-- [ ] **Step 2: FAIL prüfen**
-- [ ] **Step 3: Implementieren**, mit Übersetzungen für die Namen und die Enum-Zustände
-- [ ] **Step 4: Vollständige Checks** (ruff, mypy, pytest mit Coverage über 95 % pro Modul)
-- [ ] **Step 5:** README, `integration_mapping.md` und die Evidence in `quality_scale.yaml` aktualisieren
-- [ ] **Step 6: Commit** `feat: add charging session sensors`
+- [x] **Step 2: FAIL prüfen**
+- [x] **Step 3: Implementieren**, mit Übersetzungen für die Namen und die Enum-Zustände
+- [x] **Step 4: Vollständige Checks** (ruff, mypy, pytest mit Coverage über 95 % pro Modul)
+- [x] **Step 5:** README, `integration_mapping.md` und die Evidence in `quality_scale.yaml` aktualisieren
+- [x] **Step 6: Commit** `feat: add charging session sensors`
 - [ ] **Step 7: Live-Prüfung** mit `./scripts/develop`, nur mitlesen: Einheit der Timestamps (ms) und `energyConsumed` (mWh) am echten Payload bestätigen
 
 ## Schritt 2 (Skizze): PV-Status und Boost

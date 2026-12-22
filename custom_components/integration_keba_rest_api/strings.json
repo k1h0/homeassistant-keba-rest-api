@@ -106,6 +106,54 @@
       },
       "power_factor": {
         "name": "Power factor"
+      },
+      "session_energy": {
+        "name": "Session energy"
+      },
+      "session_duration": {
+        "name": "Session duration"
+      },
+      "session_start": {
+        "name": "Session start"
+      },
+      "session_end": {
+        "name": "Session end"
+      },
+      "session_status": {
+        "name": "Session status",
+        "state": {
+          "initiated": "Initiated",
+          "pwm_charging": "Charging",
+          "blocked": "Blocked",
+          "closed": "Closed"
+        }
+      },
+      "session_termination_reason": {
+        "name": "Session end reason",
+        "state": {
+          "unplug_ev": "Vehicle unplugged",
+          "socket_failure": "Socket failure",
+          "local": "Stopped locally",
+          "remote": "Stopped remotely",
+          "socket_fw_update": "Firmware update",
+          "socket_heartbeat_timeout": "Heartbeat timeout",
+          "socket_reboot": "Wallbox reboot",
+          "power_loss": "Power loss",
+          "hard_reset": "Hard reset",
+          "soft_reset": "Soft reset",
+          "unlock_connector": "Connector unlocked",
+          "de_authorized": "Deauthorized",
+          "user_terminated_rfid": "Stopped by RFID",
+          "user_terminated_smarthome": "Stopped by smart home",
+          "user_terminated_payment_terminal": "Stopped by payment terminal",
+          "force_close": "Force closed"
+        }
+      },
+      "session_token_id": {
+        "name": "Session token"
+      },
+      "session_total_price": {
+        "name": "Session cost"
       }
     },
     "binary_sensor": {
