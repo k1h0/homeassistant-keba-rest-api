@@ -25,6 +25,8 @@ SERVICE_START_CHARGING = "start_charging"
 SERVICE_STOP_CHARGING = "stop_charging"
 SERVICE_START_BOOST = "start_boost"
 SERVICE_STOP_BOOST = "stop_boost"
+SERVICE_SET_PHASES = "set_phases"
+_PHASE_CHOICES = {"1": 1, "3": 3}
 GLOBAL_SERVICE_SCHEMA = vol.Schema({}, extra=vol.ALLOW_EXTRA)
 
 
@@ -172,18 +174,34 @@ async def _handle_fetch_data(hass: HomeAssistant, call: ServiceCall) -> None:
         raise HomeAssistantError(msg)
 
 
+def _token_id(call: ServiceCall) -> str | None:
+    """Return the trimmed RFID token id of a call, or None if not given."""
+    raw = call.data.get("token_id")
+    token = str(raw).strip() if raw is not None else ""
+    return token or None
+
+
+def _number_of_phases(call: ServiceCall) -> int:
+    """Return the requested number of phases (1 or 3)."""
+    raw = call.data.get("phases")
+    key = str(raw).strip() if isinstance(raw, (str, int)) else ""
+    if isinstance(raw, bool) or key not in _PHASE_CHOICES:
+        msg = "Please choose 1 or 3 phases."
+        raise ServiceValidationError(msg)
+    return _PHASE_CHOICES[key]
+
+
 async def _handle_start_charging(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle global start_charging service call."""
+    """Handle start_charging, optionally authorized by an RFID token id."""
     entry, serial = _resolve_device_target(hass, call)
     try:
-        await entry.runtime_data.client.async_set_wallbox_start_charging(serial)
+        await entry.runtime_data.client.async_set_wallbox_start_charging(
+            serial, token_id=_token_id(call)
+        )
     except KebaRestIntegrationApiClientError as exc:
         msg = f"Unable to start charging wallbox {serial}: {exc}"
         raise HomeAssistantError(msg) from exc
-    await entry.runtime_data.coordinator.async_request_refresh()
-    if not entry.runtime_data.coordinator.last_update_success:
-        msg = "Unable to refresh wallbox data after starting charging."
-        raise HomeAssistantError(msg)
+    await _refresh_after_action(entry, "starting charging")
 
 
 async def _handle_stop_charging(hass: HomeAssistant, call: ServiceCall) -> None:
@@ -194,10 +212,19 @@ async def _handle_stop_charging(hass: HomeAssistant, call: ServiceCall) -> None:
     except KebaRestIntegrationApiClientError as exc:
         msg = f"Unable to stop charging wallbox {serial}: {exc}"
         raise HomeAssistantError(msg) from exc
-    await entry.runtime_data.coordinator.async_request_refresh()
-    if not entry.runtime_data.coordinator.last_update_success:
-        msg = "Unable to refresh wallbox data after stopping charging."
-        raise HomeAssistantError(msg)
+    await _refresh_after_action(entry, "stopping charging")
+
+
+async def _handle_set_phases(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Handle set_phases: POST /v2/wallboxes/{sn}/phase-toggle."""
+    entry, serial = _resolve_device_target(hass, call)
+    phases = _number_of_phases(call)
+    try:
+        await entry.runtime_data.client.async_set_phases(serial, phases)
+    except KebaRestIntegrationApiClientError as exc:
+        msg = f"Unable to switch wallbox {serial} to {phases} phase(s): {exc}"
+        raise HomeAssistantError(msg) from exc
+    await _refresh_after_action(entry, "switching phases")
 
 
 def _build_service_handlers(
@@ -220,12 +247,16 @@ def _build_service_handlers(
     async def _stop_boost_handler(call: ServiceCall) -> None:
         await _handle_stop_boost(hass, call)
 
+    async def _set_phases_handler(call: ServiceCall) -> None:
+        await _handle_set_phases(hass, call)
+
     return {
         SERVICE_FETCH_DATA: _fetch_data_handler,
         SERVICE_START_CHARGING: _start_charging_handler,
         SERVICE_STOP_CHARGING: _stop_charging_handler,
         SERVICE_START_BOOST: _start_boost_handler,
         SERVICE_STOP_BOOST: _stop_boost_handler,
+        SERVICE_SET_PHASES: _set_phases_handler,
     }
 
 

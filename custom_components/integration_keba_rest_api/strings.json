@@ -183,6 +183,9 @@
     "button": {
       "stop_boost": {
         "name": "Stop boost"
+      },
+      "unlock_cable": {
+        "name": "Unlock cable"
       }
     }
   }

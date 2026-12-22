@@ -44,6 +44,7 @@ def _verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
 
 
 _ACCEPTED = "ACCEPTED"
+_SUPPORTED_PHASE_COUNTS = (1, 3)
 
 
 def _raise_if_not_accepted(resp: Any) -> None:
@@ -186,29 +187,81 @@ class KebaRestIntegrationApiClient:
         _raise_if_not_accepted(resp)
         return resp
 
-    async def async_set_wallbox_start_charging(self, serial_number: str) -> Any:
+    async def async_set_wallbox_start_charging(
+        self, serial_number: str, token_id: str | None = None
+    ) -> Any:
         """
-        Start charging on a wallbox.
+        Start charging on a wallbox, optionally authorized by an RFID token id.
 
-        API: POST /v2/wallboxes/{serialNumber}/start-charging
-        Contract: docs/keba-rest-api/openapi_pretty.json
+        API: POST /v2/wallboxes/{serialNumber}/start-charging[?id=<token>]
+        Contract: docs/keba-rest-api/openapi_pretty.json (v2Wallbox)
         """
-        return await self._api_wrapper(
-            method="post",
-            url=self._url + "/v2/wallboxes/" + serial_number + "/start-charging",
-        )
+        url = self._url + "/v2/wallboxes/" + serial_number + "/start-charging"
+        if token_id:
+            url += "?" + urlencode({"id": token_id})
+        resp = await self._api_wrapper(method="post", url=url)
+        _raise_if_not_accepted(resp)
+        return resp
 
     async def async_set_wallbox_stop_charging(self, serial_number: str) -> Any:
         """
         Stop charging on a wallbox.
 
         API: POST /v2/wallboxes/{serialNumber}/stop-charging
-        Contract: docs/keba-rest-api/openapi_pretty.json
+        Contract: docs/keba-rest-api/openapi_pretty.json (v2Wallbox)
         """
-        return await self._api_wrapper(
+        resp = await self._api_wrapper(
             method="post",
             url=self._url + "/v2/wallboxes/" + serial_number + "/stop-charging",
         )
+        _raise_if_not_accepted(resp)
+        return resp
+
+    async def async_set_phases(self, serial_number: str, number_of_phases: int) -> Any:
+        """
+        Switch the number of phases a wallbox charges with (1 or 3).
+
+        API: POST /v2/wallboxes/{serialNumber}/phase-toggle?numberOfPhases=<n>
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2ResponseMessage;
+        405 when the wallbox cannot switch phases, no documented 2xx body)
+        """
+        if number_of_phases not in _SUPPORTED_PHASE_COUNTS:
+            msg = f"Number of phases must be 1 or 3, got {number_of_phases}"
+            raise ValueError(msg)
+        url = (
+            self._url
+            + "/v2/wallboxes/"
+            + serial_number
+            + "/phase-toggle?"
+            + urlencode({"numberOfPhases": number_of_phases})
+        )
+        try:
+            resp = await self._api_wrapper(method="post", url=url, data={})
+        except KebaRestIntegrationApiClientCommunicationError as exc:
+            cause = exc.__cause__
+            if (
+                isinstance(cause, aiohttp.ClientResponseError)
+                and cause.status == HTTPStatus.METHOD_NOT_ALLOWED
+            ):
+                msg = "Phase switching is not supported by this wallbox."
+                raise KebaRestIntegrationApiClientError(msg) from exc
+            raise
+        _raise_if_not_accepted(resp)
+        return resp
+
+    async def async_unlock_wallbox(self, serial_number: str) -> Any:
+        """
+        Unlock the charging cable of a wallbox.
+
+        API: POST /v2/wallboxes/{serialNumber}/unlock
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2ResponseMessage)
+        """
+        resp = await self._api_wrapper(
+            method="post",
+            url=self._url + "/v2/wallboxes/" + serial_number + "/unlock",
+        )
+        _raise_if_not_accepted(resp)
+        return resp
 
     async def async_get_package_version(self) -> str | None:
         """Get the currently installed KEBA package version."""

@@ -98,6 +98,7 @@ Each wallbox device provides:
   it), and **Session cost**. While a session is running, end and end reason
   are empty and the cost is an estimate. The cost uses the currency configured
   in Home Assistant, because the wallbox only reports a number.
+- An **Unlock cable** button that releases the charging cable.
 - Binary sensors for **Vehicle plugged in**, **Charging session active**, and
   **Reserved**, plus the diagnostic binary sensors **Authorization required**
   and **Cable permanently locked**.
@@ -107,8 +108,9 @@ It also provides these Home Assistant actions:
 | Action | Description | Required target |
 | --- | --- | --- |
 | `integration_keba_rest_api.fetch_data` | Immediately refreshes data for the selected wallbox. | The KEBA wallbox device |
-| `integration_keba_rest_api.start_charging` | Requests that the selected wallbox starts charging, then refreshes its data. | The KEBA wallbox device |
+| `integration_keba_rest_api.start_charging` | Requests that the selected wallbox starts charging, then refreshes its data. The optional `token_id` authorizes the session with that RFID token. | The KEBA wallbox device |
 | `integration_keba_rest_api.stop_charging` | Requests that the selected wallbox stops charging, then refreshes its data. | The KEBA wallbox device |
+| `integration_keba_rest_api.set_phases` | Switches the selected wallbox to charge with `phases` 1 or 3, then refreshes its data. Fails with a clear error if the wallbox cannot switch phases. | The KEBA wallbox device |
 | `integration_keba_rest_api.start_boost` | Charges at full power for the given `duration`, bypassing PV optimization, then refreshes the data. Applies to the whole charging station. | The KEBA System device or any wallbox device |
 | `integration_keba_rest_api.stop_boost` | Cancels a running boost, then refreshes the data. Applies to the whole charging station. | The KEBA System device or any wallbox device |
 

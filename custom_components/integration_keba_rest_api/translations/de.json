@@ -68,6 +68,10 @@
                 "device_id": {
                     "name": "Wallbox",
                     "description": "Die Wallbox, an der der Ladevorgang gestartet wird."
+                },
+                "token_id": {
+                    "name": "RFID-Token",
+                    "description": "Optionale ID des RFID-Tokens, das die Ladesitzung autorisiert. Leer lassen, um ohne Token zu starten."
                 }
             }
         },
@@ -104,6 +108,20 @@
                     "description": "Das Gerät KEBA System oder eine beliebige Wallbox der Ladestation."
                 }
             }
+        },
+        "set_phases": {
+            "name": "Phasen umschalten",
+            "description": "Schaltet die ausgewählte Wallbox auf Laden mit einer oder drei Phasen um.",
+            "fields": {
+                "device_id": {
+                    "name": "Wallbox",
+                    "description": "Die Wallbox, die umgeschaltet wird."
+                },
+                "phases": {
+                    "name": "Phasen",
+                    "description": "Anzahl der Phasen, mit denen geladen wird: 1 oder 3."
+                }
+            }
         }
     },
     "entity": {
@@ -119,6 +137,9 @@
             },
             "stop_boost": {
                 "name": "Boost beenden"
+            },
+            "unlock_cable": {
+                "name": "Kabel entriegeln"
             }
         },
         "sensor": {

@@ -407,3 +407,96 @@ async def test_get_pv_status_invalid(payload) -> None:
     client, _session = make_client()
     client._api_wrapper = AsyncMock(return_value=payload)
     assert await client.async_get_pv_status() is None
+
+
+async def test_start_charging_with_token_id() -> None:
+    """Test start charging adds an URL-encoded token id only when given."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"serialNumber": "123"})
+    await client.async_set_wallbox_start_charging("123")
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "post"
+    assert kwargs["url"] == "https://wallbox.example/v2/wallboxes/123/start-charging"
+    await client.async_set_wallbox_start_charging("123", token_id="A2 D8&x=1")  # noqa: S106
+    assert client._api_wrapper.await_args.kwargs["url"] == (
+        "https://wallbox.example/v2/wallboxes/123/start-charging?id=A2+D8%26x%3D1"
+    )
+
+
+async def test_set_phases_request() -> None:
+    """Test phase toggle uses the documented path, query and empty JSON body."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=None)
+    for phases in (1, 3):
+        await client.async_set_phases("123", phases)
+        kwargs = client._api_wrapper.await_args.kwargs
+        assert kwargs["method"] == "post"
+        assert kwargs["url"] == (
+            "https://wallbox.example/v2/wallboxes/123/phase-toggle"
+            f"?numberOfPhases={phases}"
+        )
+        assert kwargs["data"] == {}
+
+
+@pytest.mark.parametrize("phases", [0, 2, 4])
+async def test_set_phases_invalid_value(phases) -> None:
+    """Test unsupported phase counts are rejected before any request."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock()
+    with pytest.raises(ValueError, match="1 or 3"):
+        await client.async_set_phases("123", phases)
+    client._api_wrapper.assert_not_awaited()
+
+
+async def test_set_phases_not_supported() -> None:
+    """Test HTTP 405 from phase toggle is reported as not supported."""
+    client, session = make_client()
+    response = MagicMock(status=405)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=405
+    )
+    session.request = AsyncMock(return_value=response)
+    with pytest.raises(KebaRestIntegrationApiClientError, match="not supported"):
+        await client.async_set_phases("123", 1)
+
+
+async def test_set_phases_other_http_error() -> None:
+    """Test other HTTP errors from phase toggle keep the communication error."""
+    client, session = make_client()
+    response = MagicMock(status=500)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=500
+    )
+    session.request = AsyncMock(return_value=response)
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client.async_set_phases("123", 3)
+
+
+async def test_unlock_wallbox_request() -> None:
+    """Test unlock uses the documented method and path without a body."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
+    await client.async_unlock_wallbox("123")
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "post"
+    assert kwargs["url"] == "https://wallbox.example/v2/wallboxes/123/unlock"
+    assert "data" not in kwargs
+
+
+@pytest.mark.parametrize(
+    ("method", "args"),
+    [
+        ("async_set_wallbox_start_charging", ("123",)),
+        ("async_set_wallbox_stop_charging", ("123",)),
+        ("async_set_phases", ("123", 1)),
+        ("async_unlock_wallbox", ("123",)),
+    ],
+)
+async def test_charging_actions_rejected_raise(method, args) -> None:
+    """Test a not accepted response message is raised for charging actions."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        return_value={"acceptStatus": "REJECTED", "msg": "Charging in progress"}
+    )
+    with pytest.raises(KebaRestIntegrationApiClientError, match="Charging in"):
+        await getattr(client, method)(*args)

@@ -260,12 +260,68 @@ Unique IDs: `{entry_id}_pv_status`, `{entry_id}_pv_time_left`, `{entry_id}_stop_
   - Die Aktionen `start_boost` und `stop_boost` werden registriert.
   - Offen: Ob die Wallbox einen Boost bei deaktiviertem PV mit `REJECTED` (HTTP 200) oder mit 400 ablehnt, lässt sich nur durch Auslösen prüfen. Beide Fälle werden als Fehler gemeldet.
 
-## Schritt 3 (Skizze): Ladesteuerung
+## Schritt 3: Ladesteuerung
 
-- `POST /v2/wallboxes/{sn}/phase-toggle?numberOfPhases=1|3` wird ein Select. Bei `405` wird keine Entität angelegt.
-- `start-charging?id=<token>` bekommt ein optionales Feld `token_id` im Service `start_charging`.
-- `start-charging-sync` und `stop-charging-sync` liefern den Zustand (`V2StateResponse`) direkt zurück.
-- `POST /v2/wallboxes/{sn}/unlock` wird ein Button „Kabel entriegeln“.
+Ergebnis der Schema-Prüfung:
+
+| Operation | Vertrag | Verwendung |
+|---|---|---|
+| `POST /v2/wallboxes/{sn}/start-charging?id=<token>` | Query `id` optional; `200`: `v2Wallbox`; `400`/`500`: `V2ResponseMessage` | Aktion `start_charging` mit optionalem Feld `token_id` |
+| `POST /v2/wallboxes/{sn}/phase-toggle?numberOfPhases=1\|3` | Beispiel sendet Body `{}`; dokumentiert sind nur `400`/`405`/`500` (`V2ResponseMessage`), kein Erfolgsfall | neue Aktion `set_phases` |
+| `POST /v2/wallboxes/{sn}/unlock` | ohne Body; `200`/`400`/`500`: `V2ResponseMessage` | neuer Button „Kabel entriegeln“ je Wallbox |
+
+Entscheidungen (mit dem Nutzer abgestimmt):
+- **Phasen als Aktion, nicht als Select.** Die Wallbox meldet nicht, mit wie vielen Phasen gerade geladen wird. `phaseUsed` (live `L1_L2_L3`) ist die Phasenfolge der Installation. Ob die Wallbox umschalten kann (`405`), zeigt sich erst beim Umschalten. Ein `405` wird als verständlicher Fehler gemeldet: „Phase switching is not supported by this wallbox.“
+- **Keine `*-sync`-Varianten.** Sie blockieren bis zu 60 s. Der Zustand kommt weiterhin über den Refresh nach der Aktion.
+- Weil der Erfolgsfall von `phase-toggle` nicht dokumentiert ist, wird jede 2xx-Antwort akzeptiert (JSON, Text oder leer). Ein `V2ResponseMessage` ohne `ACCEPTED` gilt als Fehler.
+- `_raise_if_not_accepted` gilt jetzt auch für `start-charging`, `stop-charging` und `unlock`. Ein `v2Wallbox` hat kein `acceptStatus` und bleibt unberührt.
+
+Aktionen:
+- `start_charging`: neues optionales Feld `token_id` (Text). Leer oder nur Leerzeichen bedeutet: ohne Token.
+- `set_phases`: Felder `device_id` (Pflicht, Wallbox) und `phases` (Pflicht, Select `"1"`/`"3"`). Andere Werte → `ServiceValidationError("Please choose 1 or 3 phases.")`, bevor ein Request gesendet wird. Danach folgt ein Refresh.
+
+Button je Wallbox: `unlock` (`translation_key` `unlock_cable`, Icon `mdi:ev-plug-type2`, unique ID `wallbox_{sn}_unlock_button`), danach folgt ein Refresh.
+
+### Review Focus (Schritt 3)
+
+1. **Wallbox kann nicht umschalten** (`405`). Erwartet wird ein `HomeAssistantError` mit dem Hinweis, dass Umschalten nicht unterstützt wird, nicht „Something really wrong happened“. Tests: `test_set_phases_not_supported`, `test_set_phases_service_errors`.
+2. **Token-ID mit Sonderzeichen** (`&`, `=`, Leerzeichen). Erwartet wird, dass sie URL-kodiert wird und keinen weiteren Query-Parameter einschleust. Test: `test_start_charging_with_token_id`.
+3. **Leeres `token_id`** aus der UI. Erwartet wird ein Start ohne `id`. Test: `test_start_charging_service_token_id`.
+4. **Phasenzahl 2 oder Text**. Erwartet wird ein `ServiceValidationError` ohne Request. Test: `test_set_phases_service_invalid`.
+5. **Entriegeln wird abgelehnt** (`REJECTED` mit HTTP 200, z. B. während des Ladens). Erwartet wird ein `HomeAssistantError`. Test: `test_unlock_button_error`.
+
+### Task 3.1: API-Methoden
+
+**Files:** `api.py`, `tests/conftest.py`, `test_api.py`
+
+**Interfaces:**
+- `async_set_wallbox_start_charging(serial_number: str, token_id: str | None = None) -> Any`
+- `async_set_wallbox_stop_charging(serial_number: str) -> Any` (unverändert, plus `_raise_if_not_accepted`)
+- `async_set_phases(serial_number: str, number_of_phases: int) -> Any`; bei anderen Werten als 1 und 3 wird `ValueError` geworfen
+- `async_unlock_wallbox(serial_number: str) -> Any`
+
+- [x] Failing Tests: `test_start_charging_with_token_id`, `test_set_phases_request`, `test_set_phases_invalid_value`, `test_set_phases_not_supported`, `test_unlock_wallbox_request`, `test_charging_actions_rejected_raise`
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Commit `feat: add phase toggle, unlock and token start API calls`
+
+### Task 3.2: Aktionen und Button
+
+**Files:** `services.py`, `services.yaml`, `button.py`, `strings.json`, `translations/*.json`, `test_services.py`, `test_platforms.py`, README, `integration_mapping.md`, `quality_scale.yaml`
+
+**Interfaces:**
+- `SERVICE_SET_PHASES = "set_phases"` in `services.py`
+- `WallboxActionButton(coordinator, serial, action="unlock")`
+- `_handle_start_charging` und `_handle_stop_charging` nutzen `_refresh_after_action`, die Meldungen bleiben gleich.
+
+- [x] Failing Tests: `test_start_charging_service_token_id`, `test_set_phases_service`, `test_set_phases_service_invalid`, `test_set_phases_service_errors`, `test_unlock_button`, `test_unlock_button_error`; Entitätsanzahl der Buttons 4 → 5
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
+- [x] Commit `feat: add set_phases action, token start and unlock button`
+- [x] Live-Prüfung mit `./scripts/develop`, nur mitlesen. **Keine Aktion ausgelöst.** Ergebnis:
+  - Die Aktion `set_phases` wird registriert, `start_charging` hat das neue Feld `token_id`.
+  - Der Button „Kabel entriegeln“ wird je Wallbox angelegt und ist aktiviert.
+  - Die Polls laufen weiter ohne Fehler. Es ging kein Request an `unlock` oder `phase-toggle`.
+  - Offen, weil nur durch Auslösen prüfbar: der tatsächliche Erfolgs-Body von `phase-toggle`, ob die Wallbox umschalten kann (`405`) und wie sie ein Entriegeln während des Ladens ablehnt.
 
 ## Schritt 4 (Skizze): Ladestrombegrenzung
 
