@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
+import aiohttp
 from homeassistant.components.update import (
     UpdateDeviceClass,
     UpdateEntity,
@@ -15,7 +17,10 @@ from homeassistant.components.update import (
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import KebaRestIntegrationApiClientError
+from .api import (
+    KebaRestIntegrationApiClientCommunicationError,
+    KebaRestIntegrationApiClientError,
+)
 from .const import LOGGER
 from .coordinator import KebaUpdateCoordinator
 from .data import KebaUpdateState
@@ -33,13 +38,22 @@ _INSTALL_RETRY_INTERVAL = 10
 _POLL_INTERVAL = 5
 _MAX_INSTALL_SECONDS = 3600
 _LOG_COUNT = 50
-_STATUS_RETRY_LIMIT = 3
+# Tolerate failing status requests this long, e.g. while the station reboots.
+_STATUS_ERROR_TOLERANCE = 600
+# Terminal or idle statuses seen this early may still stem from a previous update.
+_START_GRACE_SECONDS = 120
 _MAX_LOG_LENGTH = 8000
 _ERR_NO_UPDATE = "KEBA did not provide an installable update"
 _ERR_UPDATE_RUNNING = "A KEBA firmware update is already running"
 _ERR_VERSION_UNAVAILABLE = "The requested KEBA firmware version is unavailable"
 _ERR_UPDATE_FAILED = "KEBA firmware update failed"
 _ERR_UPDATE_TIMEOUT = "KEBA firmware update timed out"
+_ERR_UPDATE_NOT_CONFIRMED = (
+    "KEBA did not confirm the firmware update: status stayed {status} and the "
+    "installed version did not change"
+)
+_IDLE = "IDLE"
+_INSTALLED = "INSTALLED"
 _ACTIVE_STATUSES = {
     "DOWNLOADING",
     "DOWNLOADED",
@@ -56,6 +70,7 @@ _TERMINAL_STATUSES = {
     "INSTALLED",
     "INVALID_SIGNATURE",
 }
+_FAILED_STATUSES = _TERMINAL_STATUSES - {_INSTALLED}
 
 
 async def async_setup_entry(
@@ -187,9 +202,19 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
         )
         client = self._entry.runtime_data.client
         try:
-            await client.async_request_update(payload)
-            LOGGER.info("KEBA firmware update request accepted")
-            await self._poll_installation()
+            try:
+                await client.async_request_update(payload)
+            except KebaRestIntegrationApiClientCommunicationError as exc:
+                if not _is_connection_loss(exc):
+                    raise
+                LOGGER.warning(
+                    "Connection to KEBA lost while waiting for the update request "
+                    "response; following the update status instead: %s",
+                    exc,
+                )
+            else:
+                LOGGER.info("KEBA firmware update request accepted")
+            await self._poll_installation(state.installed_version)
         except HomeAssistantError:
             raise
         except KebaRestIntegrationApiClientError as exc:
@@ -198,60 +223,48 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
             LOGGER.error("%s", message)
             raise HomeAssistantError(message) from exc
 
-    async def _poll_installation(self) -> None:
-        """Poll the KEBA request status until it reaches a terminal state."""
+    async def _poll_installation(self, previous_version: str | None = None) -> None:
+        """Poll the KEBA request status until the update is confirmed or failed."""
         client = self._entry.runtime_data.client
         elapsed = 0
-        status_errors = 0
+        error_seconds = 0
+        seen_active = False
         previous_status: str | None = None
         while elapsed < _MAX_INSTALL_SECONDS:
             try:
                 response = await client.async_get_update_request_status()
             except KebaRestIntegrationApiClientError as exc:
-                status_errors += 1
                 LOGGER.warning(
-                    "KEBA firmware status request failed (%s/%s): %s",
-                    status_errors,
-                    _STATUS_RETRY_LIMIT,
+                    "KEBA firmware status request failed for %s s "
+                    "(tolerating %s s): %s",
+                    error_seconds,
+                    _STATUS_ERROR_TOLERANCE,
                     exc,
                 )
-                if status_errors > _STATUS_RETRY_LIMIT:
+                if error_seconds >= _STATUS_ERROR_TOLERANCE:
                     await self._load_diagnostic_logs()
                     raise
                 await asyncio.sleep(_POLL_INTERVAL)
                 elapsed += _POLL_INTERVAL
+                error_seconds += _POLL_INTERVAL
                 continue
 
-            status_errors = 0
+            error_seconds = 0
             self._apply_status(response)
-            status = self._state.status
-            if status != previous_status:
-                LOGGER.info(
-                    "KEBA firmware update status: status=%s, percentage=%s, "
-                    "downloaded=%s, total=%s",
-                    status,
-                    self._state.update_percentage,
-                    self._state.length,
-                    self._state.size,
-                )
-                previous_status = status
-            else:
-                LOGGER.debug(
-                    "KEBA firmware update status: status=%s, percentage=%s, "
-                    "downloaded=%s, total=%s",
-                    status,
-                    self._state.update_percentage,
-                    self._state.length,
-                    self._state.size,
-                )
-            if status in _TERMINAL_STATUSES:
-                await self._load_diagnostic_logs()
-                if status != "INSTALLED":
-                    message = f"KEBA update ended with {status}"
-                    LOGGER.error("%s", message)
-                    raise HomeAssistantError(message)
-                await self.coordinator.async_request_refresh()
-                LOGGER.info("KEBA firmware update installed successfully")
+            status = (
+                response.get("updateProcessStatus")
+                if isinstance(response, dict)
+                else None
+            )
+            self._log_status(status, changed=status != previous_status)
+            previous_status = status
+            seen_active = seen_active or status in _ACTIVE_STATUSES
+            if await self._is_finished(
+                status,
+                seen_active=seen_active,
+                elapsed=elapsed,
+                previous_version=previous_version,
+            ):
                 return
             await asyncio.sleep(_POLL_INTERVAL)
             elapsed += _POLL_INTERVAL
@@ -259,6 +272,76 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
         await self._load_diagnostic_logs()
         LOGGER.error("%s after %s seconds", _ERR_UPDATE_TIMEOUT, elapsed)
         raise HomeAssistantError(_ERR_UPDATE_TIMEOUT)
+
+    async def _is_finished(
+        self,
+        status: str | None,
+        *,
+        seen_active: bool,
+        elapsed: int,
+        previous_version: str | None,
+    ) -> bool:
+        """
+        Return True once the update is confirmed; raise once it has failed.
+
+        The status endpoint keeps reporting the result of the previous update
+        until a new one starts, so a terminal or idle status only counts after
+        an active status was seen, after the installed version changed, or once
+        the start grace period is over.
+        """
+        if status in _FAILED_STATUSES:
+            if not seen_active and elapsed < _START_GRACE_SECONDS:
+                LOGGER.debug("Ignoring %s, it may stem from a previous update", status)
+                return False
+            await self._load_diagnostic_logs()
+            message = f"KEBA update ended with {status}"
+            LOGGER.error("%s", message)
+            raise HomeAssistantError(message)
+
+        if status not in (_INSTALLED, _IDLE):
+            return False
+
+        if (status == _INSTALLED and seen_active) or await self._version_changed(
+            previous_version
+        ):
+            await self._load_diagnostic_logs()
+            await self.coordinator.async_request_refresh()
+            LOGGER.info("KEBA firmware update installed successfully")
+            return True
+
+        if elapsed < _START_GRACE_SECONDS:
+            LOGGER.debug(
+                "KEBA reports %s without a version change yet; waiting", status
+            )
+            return False
+
+        await self._load_diagnostic_logs()
+        message = _ERR_UPDATE_NOT_CONFIRMED.format(status=status)
+        LOGGER.error("%s", message)
+        raise HomeAssistantError(message)
+
+    async def _version_changed(self, previous_version: str | None) -> bool:
+        """Return whether the installed package version differs from before."""
+        if not previous_version:
+            return False
+        try:
+            current = await self._entry.runtime_data.client.async_get_package_version()
+        except KebaRestIntegrationApiClientError as exc:
+            LOGGER.debug("Unable to read the KEBA package version: %s", exc)
+            return False
+        return bool(current) and current != previous_version
+
+    def _log_status(self, status: str | None, *, changed: bool) -> None:
+        """Log status transitions at info level and repeats at debug level."""
+        LOGGER.log(
+            logging.INFO if changed else logging.DEBUG,
+            "KEBA firmware update status: status=%s, percentage=%s, "
+            "downloaded=%s, total=%s",
+            status,
+            self._state.update_percentage,
+            self._state.length,
+            self._state.size,
+        )
 
     def _apply_status(self, response: Any) -> None:
         """Apply a status response to the coordinator state."""
@@ -292,6 +375,11 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
             logs = _redact_logs(response["msg"])
             self.coordinator.async_set_updated_data(replace(self._state, logs=logs))
             LOGGER.debug("KEBA firmware diagnostic logs:\n%s", logs)
+
+
+def _is_connection_loss(exc: KebaRestIntegrationApiClientCommunicationError) -> bool:
+    """Return True unless the station answered with an HTTP error status."""
+    return not isinstance(exc.__cause__, aiohttp.ClientResponseError)
 
 
 def _safe_location(location: str | None) -> str | None:

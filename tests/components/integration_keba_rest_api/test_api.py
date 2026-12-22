@@ -709,3 +709,23 @@ async def test_set_availability_rejected() -> None:
     )
     with pytest.raises(KebaRestIntegrationApiClientError, match="Session active"):
         await client.async_set_availability("123", available=False)
+
+
+async def test_request_update_rejected() -> None:
+    """A rejected update request raises instead of starting status polling."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        return_value={"acceptStatus": "REJECTED", "msg": "Update running"}
+    )
+    with pytest.raises(KebaRestIntegrationApiClientError, match="Update running"):
+        await client.async_request_update({"location": "x"})
+
+
+async def test_request_update_accepted() -> None:
+    """An accepted update request returns the response message."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
+    assert await client.async_request_update({"location": "x"}) == {
+        "acceptStatus": "ACCEPTED"
+    }
+    assert client._api_wrapper.await_args.kwargs["timeout"] == 3600

@@ -2,10 +2,12 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.integration_keba_rest_api.api import (
+    KebaRestIntegrationApiClientCommunicationError,
     KebaRestIntegrationApiClientError,
 )
 from custom_components.integration_keba_rest_api.data import KebaUpdateState
@@ -15,6 +17,36 @@ from custom_components.integration_keba_rest_api.update import (
     _redact_logs,
     _safe_location,
 )
+
+_SLEEP = "custom_components.integration_keba_rest_api.update.asyncio.sleep"
+
+
+@pytest.fixture(autouse=True)
+def no_sleep():
+    """Skip the real wait between status polls."""
+    with patch(_SLEEP, AsyncMock()) as sleep:
+        yield sleep
+
+
+def status(value: str | None) -> dict:
+    """Return a status response with the given update process status."""
+    return {"updateProcessStatus": value, "firmwareDownloadPercent": 100}
+
+
+def connection_lost() -> KebaRestIntegrationApiClientCommunicationError:
+    """Return a communication error caused by a dropped connection."""
+    exc = KebaRestIntegrationApiClientCommunicationError("disconnected")
+    exc.__cause__ = aiohttp.ServerDisconnectedError()
+    return exc
+
+
+def http_error(code: int) -> KebaRestIntegrationApiClientCommunicationError:
+    """Return a communication error caused by an HTTP error response."""
+    exc = KebaRestIntegrationApiClientCommunicationError(f"HTTP {code}")
+    exc.__cause__ = aiohttp.ClientResponseError(
+        request_info=MagicMock(), history=(), status=code
+    )
+    return exc
 
 
 def make_update_entity(hass, mock_config_entry, mock_api) -> KebaFirmwareUpdateEntity:
@@ -68,9 +100,172 @@ async def test_release_notes_and_async_update(
 async def test_install_success(hass, mock_config_entry, mock_api) -> None:
     """Test a successful firmware install request."""
     entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.side_effect = [
+        status("DOWNLOADING"),
+        status("INSTALLING"),
+        status("INSTALLED"),
+    ]
     await entity.async_install("1.3.0", False)
     mock_api.async_request_update.assert_awaited_once()
-    mock_api.async_get_update_request_status.assert_awaited()
+    assert mock_api.async_get_update_request_status.await_count == 3
+    entity.coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_install_confirmed_by_version_change(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """A blocking request that already finished is confirmed by the new version."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_package_version.return_value = "1.3.0"
+    await entity.async_install("1.3.0", False)
+    assert mock_api.async_get_update_request_status.await_count == 1
+    entity.coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_stale_installed_status_is_not_success(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """INSTALLED from a previous update without a version change must fail."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    with pytest.raises(HomeAssistantError, match="stayed INSTALLED"):
+        await entity.async_install("1.3.0", False)
+    # Polls during the whole start grace period before giving up.
+    assert mock_api.async_get_update_request_status.await_count == 25
+    entity.coordinator.async_request_refresh.assert_not_awaited()
+
+
+async def test_stale_installed_then_new_update(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """A stale INSTALLED is ignored until the new update runs and finishes."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.side_effect = [
+        status("INSTALLED"),
+        status("DOWNLOADING"),
+        status("INSTALLED"),
+    ]
+    await entity.async_install("1.3.0", False)
+    entity.coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_stale_failure_then_new_update(hass, mock_config_entry, mock_api) -> None:
+    """A failure status from a previous update does not abort a new one."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.side_effect = [
+        status("DOWNLOAD_FAILED"),
+        status("DOWNLOADING"),
+        status("INSTALLED"),
+    ]
+    await entity.async_install("1.3.0", False)
+    entity.coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_persisting_failure_without_start(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """A failure status that never changes is reported after the grace period."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.return_value = status("DOWNLOAD_FAILED")
+    with pytest.raises(HomeAssistantError, match="DOWNLOAD_FAILED"):
+        await entity.async_install("1.3.0", False)
+    assert mock_api.async_get_update_request_status.await_count == 25
+
+
+async def test_idle_status_fails_after_grace(hass, mock_config_entry, mock_api) -> None:
+    """IDLE without a version change ends polling instead of waiting an hour."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.return_value = status("IDLE")
+    with pytest.raises(HomeAssistantError, match="stayed IDLE"):
+        await entity.async_install("1.3.0", False)
+    assert mock_api.async_get_update_request_status.await_count == 25
+
+
+async def test_idle_after_reboot_with_new_version(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """IDLE after the update with a new version counts as success."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.side_effect = [
+        status("INSTALLING"),
+        status("IDLE"),
+    ]
+    mock_api.async_get_package_version.return_value = "1.3.0"
+    await entity.async_install("1.3.0", False)
+    entity.coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_version_check_errors_are_tolerated(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """A failing version read counts as unchanged until it succeeds."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.return_value = status("IDLE")
+    mock_api.async_get_package_version.side_effect = [
+        KebaRestIntegrationApiClientError("rebooting"),
+        "1.3.0",
+    ]
+    await entity.async_install("1.3.0", False)
+    assert mock_api.async_get_update_request_status.await_count == 2
+
+
+async def test_version_unknown_before_update(hass, mock_config_entry, mock_api) -> None:
+    """Without a previous version the change cannot be detected."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    assert await entity._version_changed(None) is False
+    mock_api.async_get_package_version.assert_not_awaited()
+
+
+async def test_unknown_status_keeps_polling(hass, mock_config_entry, mock_api) -> None:
+    """Responses without a status do not end the update."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_get_update_request_status.side_effect = [
+        "not json",
+        {"updateProcessStatus": "DOWNLOADING"},
+        status("INSTALLED"),
+    ]
+    await entity.async_install("1.3.0", False)
+    assert mock_api.async_get_update_request_status.await_count == 3
+
+
+async def test_connection_loss_during_request_follows_status(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """A dropped request connection (e.g. reboot) continues with polling."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_request_update.side_effect = connection_lost()
+    mock_api.async_get_update_request_status.side_effect = [
+        connection_lost(),
+        status("INSTALLING"),
+        status("INSTALLED"),
+    ]
+    await entity.async_install("1.3.0", False)
+    entity.coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_http_error_during_request_fails(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """An HTTP error answer to the request fails without polling."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_request_update.side_effect = http_error(400)
+    with pytest.raises(HomeAssistantError, match="failed"):
+        await entity.async_install("1.3.0", False)
+    mock_api.async_get_update_request_status.assert_not_awaited()
+
+
+async def test_status_errors_tolerated_during_reboot(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """Status errors for several minutes do not abort the update."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    errors = [connection_lost() for _ in range(60)]  # five minutes
+    mock_api.async_get_update_request_status.side_effect = [
+        status("INSTALLING"),
+        *errors,
+        status("INSTALLED"),
+    ]
+    await entity.async_install("1.3.0", False)
+    entity.coordinator.async_request_refresh.assert_awaited_once()
 
 
 @pytest.mark.parametrize(
@@ -119,24 +314,28 @@ async def test_install_request_error(hass, mock_config_entry, mock_api) -> None:
 
 
 async def test_status_failure_retries(hass, mock_config_entry, mock_api) -> None:
-    """Test status polling retries communication failures."""
+    """Test status polling gives up after the error tolerance."""
     entity = make_update_entity(hass, mock_config_entry, mock_api)
     mock_api.async_get_update_request_status.side_effect = (
         KebaRestIntegrationApiClientError("down")
     )
     with pytest.raises(KebaRestIntegrationApiClientError):
         await entity._poll_installation()
+    # 600 s tolerance at 5 s intervals, plus the request that exceeds it.
+    assert mock_api.async_get_update_request_status.await_count == 121
+    mock_api.async_get_update_log.assert_awaited_once()
 
 
 async def test_terminal_failure(hass, mock_config_entry, mock_api) -> None:
-    """Test terminal failed status raises a Home Assistant error."""
+    """Test a failure after the update started raises immediately."""
     entity = make_update_entity(hass, mock_config_entry, mock_api)
-    mock_api.async_get_update_request_status.return_value = {
-        "updateProcessStatus": "INSTALLATION_FAILED",
-        "firmwareDownloadPercent": 25,
-    }
+    mock_api.async_get_update_request_status.side_effect = [
+        status("DOWNLOADING"),
+        {"updateProcessStatus": "INSTALLATION_FAILED", "firmwareDownloadPercent": 25},
+    ]
     with pytest.raises(HomeAssistantError, match="INSTALLATION_FAILED"):
         await entity._poll_installation()
+    assert mock_api.async_get_update_request_status.await_count == 2
 
 
 def test_apply_status_and_helpers(hass, mock_config_entry, mock_api) -> None:
@@ -176,13 +375,7 @@ async def test_update_poll_timeout(hass, mock_config_entry, mock_api) -> None:
         "updateProcessStatus": "DOWNLOADING",
         "firmwareDownloadPercent": 10,
     }
-    with (
-        patch(
-            "custom_components.integration_keba_rest_api.update.asyncio.sleep",
-            AsyncMock(),
-        ),
-        pytest.raises(HomeAssistantError, match="timed out"),
-    ):
+    with pytest.raises(HomeAssistantError, match="timed out"):
         await entity._poll_installation()
 
 
