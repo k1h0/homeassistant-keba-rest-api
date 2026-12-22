@@ -218,8 +218,8 @@ SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
         translation_key="session_duration",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
-        suggested_unit_of_measurement=UnitOfTime.MINUTES,
-        suggested_display_precision=0,
+        suggested_unit_of_measurement=UnitOfTime.HOURS,
+        suggested_display_precision=2,
     ),
     "sessionStart": SensorEntityDescription(
         key="sessionStart",

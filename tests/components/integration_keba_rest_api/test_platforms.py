@@ -515,6 +515,7 @@ def test_session_sensor_values(
     duration = WallboxSensor(coordinator, "123456", "sessionDuration", "")
     assert duration.device_class == "duration"
     assert duration.native_unit_of_measurement == "s"
+    assert duration.suggested_unit_of_measurement == "h"
     start = WallboxSensor(coordinator, "123456", "sessionStart", "")
     assert start.device_class == "timestamp"
     status = WallboxSensor(coordinator, "123456", "sessionStatus", "")
