@@ -237,9 +237,9 @@ Unique IDs: `{entry_id}_pv_status`, `{entry_id}_pv_time_left`, `{entry_id}_stop_
 - `_raise_if_not_accepted(resp: Any) -> None` wirft `KebaRestIntegrationApiClientError`, wenn `acceptStatus` nicht `ACCEPTED` ist.
 - `KebaDataUpdateCoordinator.pv_status: dict | None`. Der Wert wird bei jedem Poll gesetzt und ist bei einem Fehler `None`. Er liegt außerhalb von `data`, damit `data` weiterhin von Seriennummer auf Wallbox abbildet.
 
-- [ ] Failing Tests: `test_endpoint_methods` (neue Methoden), `test_start_boost_payload`, `test_boost_rejected_raises`, `test_get_pv_status_invalid`, `test_wallbox_coordinator_pv_status`, `test_wallbox_coordinator_pv_status_error`
-- [ ] FAIL prüfen → implementieren → PASS prüfen
-- [ ] Commit `feat: fetch PV status and add boost API calls`
+- [x] Failing Tests: `test_endpoint_methods` (neue Methoden), `test_start_boost_payload`, `test_boost_rejected_raises`, `test_get_pv_status_invalid`, `test_wallbox_coordinator_pv_status`, `test_wallbox_coordinator_pv_status_error`
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Commit `feat: fetch PV status and add boost API calls`
 
 ### Task 2.2: Entitäten und Aktionen
 
@@ -250,10 +250,10 @@ Unique IDs: `{entry_id}_pv_status`, `{entry_id}_pv_time_left`, `{entry_id}_stop_
 - `KebaPvSensor(coordinator, key)` und `KebaBoostButton(coordinator)`, beide am System-Gerät (Default von `KebaRestIntegrationEntity`)
 - `_resolve_entry_target(hass, call) -> KebaRestIntegrationConfigEntry` in `services.py`. `_resolve_device_target` verwendet diese Funktion intern.
 
-- [ ] Failing Tests: `test_pv_sensor_values`, `test_pv_sensors_unknown_values`, `test_stop_boost_button`, `test_resolve_entry_target_system_device`, `test_boost_services`, `test_start_boost_service_invalid_duration`, `test_start_boost_service_errors`; Anpassung der Entitätsanzahlen in `test_platform_setup_and_dynamic_entities`
-- [ ] FAIL prüfen → implementieren → PASS prüfen
-- [ ] Vollständige Checks; README (Aktionen, Entitäten), `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
-- [ ] Commit `feat: add PV status sensors and boost actions`
+- [x] Failing Tests: `test_pv_sensor_values`, `test_pv_sensors_unknown_values`, `test_stop_boost_button`, `test_resolve_entry_target_system_device`, `test_boost_services`, `test_start_boost_service_invalid_duration`, `test_start_boost_service_errors`; Anpassung der Entitätsanzahlen in `test_platform_setup_and_dynamic_entities`
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Vollständige Checks; README (Aktionen, Entitäten), `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
+- [x] Commit `feat: add PV status sensors and boost actions`
 - [ ] Live-Prüfung mit `./scripts/develop`, nur mitlesen: `pvstatus` ansehen. **Boost nicht auslösen**, weil die Wallbox in Betrieb ist.
 
 ## Schritt 3 (Skizze): Ladesteuerung

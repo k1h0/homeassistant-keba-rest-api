@@ -92,6 +92,9 @@ The wallbox detail object is the primary source for entities.
 | `lastSession.tokenId` | Session token sensor | RFID token that authorized the session |
 | `lastSession.totalPrice` | Session cost sensor | No currency in the API; the Home Assistant currency is used. Estimated while the session runs; missing when no price per kWh is configured |
 
+| `coordinator.pv_status.pvStatus` (from `GET /v2/configs/lmgmt/pvstatus`) | PV charging status enum sensor on the KEBA System device | Enum `PVStatus` without the `PV_` prefix; kept outside `data`, `None` if the query fails |
+| `coordinator.pv_status.timeLeftSec` | PV time left duration sensor on the KEBA System device | API unit is s |
+
 The latest session is queried once per wallbox and poll with
 `GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE&orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<serialNumber>`.
 
@@ -106,6 +109,12 @@ Assistant device target to an integration entry and wallbox serial number.
 - `integration_keba_rest_api.start_charging` calls the v2 start operation.
 - `integration_keba_rest_api.stop_charging` calls the v2 stop operation.
 - `integration_keba_rest_api.fetch_data` requests a coordinator refresh.
+- `integration_keba_rest_api.start_boost` calls `POST /v2/configs/lmgmt/boost`
+  with `{"duration": <seconds>}`; `integration_keba_rest_api.stop_boost` and the
+  **Stop boost** button call `DELETE /v2/configs/lmgmt/boost`. Both are
+  station-wide, so any device of the entry (including the KEBA System device)
+  is a valid target. A `V2ResponseMessage` whose `acceptStatus` is not
+  `ACCEPTED` is raised as an error even with HTTP 200.
 - Start and stop handlers refresh the coordinator after the command completes.
 - New actions should follow the same device-target resolution and refresh pattern.
 

@@ -77,6 +77,11 @@ the REST API version, package version, API device serial number, REST API
 changelog, and system-wide firmware update entity. Each discovered wallbox is
 represented by its own device, including its individual firmware version.
 
+The **KEBA System** device also shows the station-wide **PV charging status**
+(for example *Optimizing* or *Boost active*), the **PV time left** of the
+current PV phase or boost, and a **Stop boost** button. *Inactive* means that
+PV charging is disabled or that no PV session is running.
+
 Each wallbox device provides:
 
 - Sensors for charging state, maximum and offered current, phases, energy meter
@@ -104,6 +109,8 @@ It also provides these Home Assistant actions:
 | `integration_keba_rest_api.fetch_data` | Immediately refreshes data for the selected wallbox. | The KEBA wallbox device |
 | `integration_keba_rest_api.start_charging` | Requests that the selected wallbox starts charging, then refreshes its data. | The KEBA wallbox device |
 | `integration_keba_rest_api.stop_charging` | Requests that the selected wallbox stops charging, then refreshes its data. | The KEBA wallbox device |
+| `integration_keba_rest_api.start_boost` | Charges at full power for the given `duration`, bypassing PV optimization, then refreshes the data. Applies to the whole charging station. | The KEBA System device or any wallbox device |
+| `integration_keba_rest_api.stop_boost` | Cancels a running boost, then refreshes the data. Applies to the whole charging station. | The KEBA System device or any wallbox device |
 
 Select a device from this integration as the target of each action. You do not
 need to enter a serial number manually.

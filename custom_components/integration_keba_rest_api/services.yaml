@@ -27,3 +27,28 @@ stop_charging:
       selector:
         device:
           integration: integration_keba_rest_api
+
+start_boost:
+  name: Start boost
+  description: Charge at full power for the given duration, bypassing PV optimization. Applies to the whole charging station.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: integration_keba_rest_api
+    duration:
+      required: true
+      example: "01:00:00"
+      selector:
+        duration:
+
+stop_boost:
+  name: Stop boost
+  description: Cancel a running boost. Applies to the whole charging station.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: integration_keba_rest_api

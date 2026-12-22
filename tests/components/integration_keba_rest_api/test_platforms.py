@@ -11,7 +11,10 @@ from custom_components.integration_keba_rest_api.binary_sensor import (
 from custom_components.integration_keba_rest_api.binary_sensor import (
     async_setup_entry as async_setup_binary_sensors,
 )
-from custom_components.integration_keba_rest_api.button import WallboxActionButton
+from custom_components.integration_keba_rest_api.button import (
+    KebaBoostButton,
+    WallboxActionButton,
+)
 from custom_components.integration_keba_rest_api.button import (
     async_setup_entry as async_setup_buttons,
 )
@@ -23,8 +26,10 @@ from custom_components.integration_keba_rest_api.entity import (
 )
 from custom_components.integration_keba_rest_api.sensor import (
     ERROR_CODE_OPTIONS,
+    PV_STATUS_OPTIONS,
     SESSION_STATUS_OPTIONS,
     TERMINATION_REASON_OPTIONS,
+    KebaPvSensor,
     KebaSystemInfoSensor,
     WallboxSensor,
     _definitions_for,
@@ -45,6 +50,7 @@ def make_coordinator(hass, mock_config_entry, wallbox_detail) -> MagicMock:
     coordinator.config_entry = mock_config_entry
     coordinator.data = {"123456": wallbox_detail}
     coordinator.async_request_refresh = AsyncMock()
+    coordinator.pv_status = {"pvStatus": "PV_BOOST", "timeLeftSec": 900}
     return coordinator
 
 
@@ -253,7 +259,7 @@ async def test_platform_setup_and_dynamic_entities(
     add_sensors = MagicMock()
     await async_setup_sensors(hass, mock_config_entry, add_sensors)
     entities = add_sensors.call_args.args[0]
-    assert len(entities) == 29
+    assert len(entities) == 31
     system_entities = [
         entity for entity in entities if isinstance(entity, KebaSystemInfoSensor)
     ]
@@ -270,7 +276,7 @@ async def test_platform_setup_and_dynamic_entities(
 
     add_buttons = MagicMock()
     await async_setup_buttons(hass, mock_config_entry, add_buttons)
-    assert len(add_buttons.call_args.args[0]) == 3
+    assert len(add_buttons.call_args.args[0]) == 4
 
     listeners = [call.args[0] for call in coordinator.async_add_listener.call_args_list]
     coordinator.data["654321"] = dict(wallbox_detail)
@@ -298,7 +304,7 @@ async def test_sensor_setup_without_system_coordinator(
 
     await async_setup_sensors(hass, mock_config_entry, add_entities)
 
-    assert len(add_entities.call_args.args[0]) == 25
+    assert len(add_entities.call_args.args[0]) == 27
 
 
 async def test_update_platform_setup(hass, mock_config_entry) -> None:
@@ -613,3 +619,67 @@ def test_session_timestamp_out_of_range(
         hass, mock_config_entry, wallbox_detail, session_detail
     )
     assert WallboxSensor(coordinator, "123456", "sessionEnd", "").native_value is None
+
+
+def test_pv_sensor_values(hass, mock_config_entry, wallbox_detail) -> None:
+    """Test PV status and time left sensors on the system device."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    status = KebaPvSensor(coordinator, "pv_status")
+    assert status.native_value == "boost"
+    assert status.options == PV_STATUS_OPTIONS
+    assert PV_STATUS_OPTIONS == [
+        "none",
+        "pre_charging",
+        "optimizing",
+        "x1_active",
+        "boost",
+    ]
+    assert status.device_class == "enum"
+    assert status.translation_key == "pv_status"
+    assert status.unique_id == f"{mock_config_entry.entry_id}_pv_status"
+    assert status._attr_device_info == system_device_info(mock_config_entry)
+    time_left = KebaPvSensor(coordinator, "pv_time_left")
+    assert time_left.native_value == 900
+    assert time_left.device_class == "duration"
+    assert time_left.native_unit_of_measurement == "s"
+    assert time_left.suggested_unit_of_measurement == "min"
+    assert time_left.unique_id == f"{mock_config_entry.entry_id}_pv_time_left"
+
+
+@pytest.mark.parametrize(
+    "pv_status",
+    [None, "bad", {}, {"pvStatus": "PV_SOMETHING_NEW", "timeLeftSec": "bad"}],
+)
+def test_pv_sensors_unknown_values(
+    hass, mock_config_entry, wallbox_detail, pv_status
+) -> None:
+    """Test missing, invalid or unknown PV data yields unknown states."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    coordinator.pv_status = pv_status
+    assert KebaPvSensor(coordinator, "pv_status").native_value is None
+    assert KebaPvSensor(coordinator, "pv_time_left").native_value is None
+
+
+async def test_stop_boost_button(hass, mock_config_entry, wallbox_detail) -> None:
+    """Test the stop boost button cancels the boost and refreshes."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.integration_keba_rest_api.api import (
+        KebaRestIntegrationApiClientError,
+    )
+
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    client = MagicMock()
+    client.async_stop_boost = AsyncMock()
+    mock_config_entry.runtime_data = MagicMock(client=client)
+    button = KebaBoostButton(coordinator)
+    assert button.translation_key == "stop_boost"
+    assert button.unique_id == f"{mock_config_entry.entry_id}_stop_boost_button"
+    assert button._attr_device_info == system_device_info(mock_config_entry)
+    await button.async_press()
+    client.async_stop_boost.assert_awaited_once()
+    coordinator.async_request_refresh.assert_awaited_once()
+
+    client.async_stop_boost.side_effect = KebaRestIntegrationApiClientError("no")
+    with pytest.raises(HomeAssistantError, match="Unable to stop the boost"):
+        await button.async_press()

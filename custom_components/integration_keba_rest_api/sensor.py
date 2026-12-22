@@ -103,6 +103,31 @@ TERMINATION_REASON_OPTIONS: list[str] = [
     "force_close",
 ]
 
+# PVStatus (openapi: components.schemas.PVStatus) without the PV_ prefix.
+PV_STATUS_OPTIONS: list[str] = [
+    "none",
+    "pre_charging",
+    "optimizing",
+    "x1_active",
+    "boost",
+]
+PV_SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
+    "pv_status": SensorEntityDescription(
+        key="pv_status",
+        translation_key="pv_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=PV_STATUS_OPTIONS,
+    ),
+    "pv_time_left": SensorEntityDescription(
+        key="pv_time_left",
+        translation_key="pv_time_left",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+    ),
+}
+
 # meter.lines is positional: index 0 is L1. meter.phasesSupported is 1 or 3.
 _LINE_NUMBERS = (1, 2, 3)
 _LINE_KEY_PATTERN = re.compile(r"^line(Current|Voltage)([1-3])$")
@@ -286,7 +311,7 @@ async def async_setup_entry(
     await coordinator.async_config_entry_first_refresh()
 
     # Create sensors per wallbox serial using typed descriptions
-    entities: list[WallboxSensor | KebaSystemInfoSensor] = [
+    entities: list[WallboxSensor | KebaSystemInfoSensor | KebaPvSensor] = [
         WallboxSensor(
             coordinator,
             serial,
@@ -296,6 +321,7 @@ async def async_setup_entry(
         for serial in coordinator.data
         for descr in _definitions_for(coordinator.data[serial])
     ]
+    entities.extend(KebaPvSensor(coordinator, key) for key in PV_SENSOR_DEFINITIONS)
     update_coordinator = entry.runtime_data.update_coordinator
     if update_coordinator is not None:
         entities.extend(
@@ -563,6 +589,31 @@ class WallboxSensor(KebaRestIntegrationEntity, SensorEntity):
                 attrs[key] = value
 
         return attrs
+
+
+class KebaPvSensor(KebaRestIntegrationEntity, SensorEntity):
+    """Station-wide PV charging status on the KEBA System device."""
+
+    def __init__(self, coordinator: KebaDataUpdateCoordinator, key: str) -> None:
+        """Initialize a PV sensor for the given key."""
+        super().__init__(coordinator)
+        self.key = key
+        self.entity_description = PV_SENSOR_DEFINITIONS[key]
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{key}"
+
+    @property
+    def native_value(self) -> str | float | None:
+        """Return the PV status option or the time left in seconds."""
+        pv_status = self.coordinator.pv_status
+        if not isinstance(pv_status, dict):
+            return None
+        if self.key == "pv_time_left":
+            return _safe_mul(pv_status.get("timeLeftSec"), 1)
+        value = pv_status.get("pvStatus")
+        if not isinstance(value, str):
+            return None
+        option = value.lower().removeprefix("pv_")
+        return option if option in PV_STATUS_OPTIONS else None
 
 
 class KebaSystemInfoSensor(CoordinatorEntity[KebaUpdateCoordinator], SensorEntity):

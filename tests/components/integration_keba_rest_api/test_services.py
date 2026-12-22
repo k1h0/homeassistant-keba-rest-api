@@ -15,6 +15,7 @@ from custom_components.integration_keba_rest_api.const import DOMAIN
 from custom_components.integration_keba_rest_api.services import (
     _as_list,
     _resolve_device_target,
+    _resolve_entry_target,
 )
 
 
@@ -203,4 +204,103 @@ async def test_service_refresh_error(
             service,
             {"device_id": device_id},
             blocking=True,
+        )
+
+
+def make_system_device(hass, mock_config_entry) -> str:
+    """Create the KEBA System device (identified by the entry ID)."""
+    mock_config_entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id,
+        identifiers={(DOMAIN, mock_config_entry.entry_id)},
+        name="KEBA System",
+    )
+    mock_config_entry.runtime_data = MagicMock()
+    mock_config_entry.runtime_data.coordinator = MagicMock()
+    mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
+    return device.id
+
+
+async def test_resolve_entry_target_system_device(hass, mock_config_entry) -> None:
+    """Test station-wide actions accept the system device, charging ones not."""
+    device_id = make_system_device(hass, mock_config_entry)
+    call = MagicMock()
+    call.data = {"device_id": device_id}
+    assert _resolve_entry_target(hass, call) is mock_config_entry
+    with pytest.raises(ServiceValidationError, match="serial number"):
+        _resolve_device_target(hass, call)
+
+
+async def test_boost_services(hass, mock_config_entry, mock_api) -> None:
+    """Test start_boost sends seconds and stop_boost cancels, both refresh."""
+    await async_setup(hass, {})
+    device_id = make_system_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+
+    await hass.services.async_call(
+        DOMAIN,
+        "start_boost",
+        {"device_id": device_id, "duration": {"hours": 1, "minutes": 30}},
+        blocking=True,
+    )
+    mock_api.async_start_boost.assert_awaited_once_with(5400)
+    await hass.services.async_call(
+        DOMAIN,
+        "start_boost",
+        {"device_id": device_id, "duration": "00:10:00"},
+        blocking=True,
+    )
+    mock_api.async_start_boost.assert_awaited_with(600)
+    await hass.services.async_call(
+        DOMAIN, "stop_boost", {"device_id": device_id}, blocking=True
+    )
+    mock_api.async_stop_boost.assert_awaited_once()
+    refresh = mock_config_entry.runtime_data.coordinator.async_request_refresh
+    assert refresh.await_count == 3
+
+
+@pytest.mark.parametrize("duration", [None, 0, "00:00:00", {"minutes": -5}, "bad"])
+async def test_start_boost_service_invalid_duration(
+    hass, mock_config_entry, mock_api, duration
+) -> None:
+    """Test a missing, zero, negative or invalid duration sends no request."""
+    await async_setup(hass, {})
+    device_id = make_system_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    data = {"device_id": device_id}
+    if duration is not None:
+        data["duration"] = duration
+    with pytest.raises(ServiceValidationError, match="duration"):
+        await hass.services.async_call(DOMAIN, "start_boost", data, blocking=True)
+    mock_api.async_start_boost.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("service", "method", "data"),
+    [
+        ("start_boost", "async_start_boost", {"duration": 600}),
+        ("stop_boost", "async_stop_boost", {}),
+    ],
+)
+async def test_start_boost_service_errors(
+    hass, mock_config_entry, mock_api, service, method, data
+) -> None:
+    """Test API errors and failed refreshes surface as Home Assistant errors."""
+    await async_setup(hass, {})
+    device_id = make_system_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    getattr(mock_api, method).side_effect = KebaRestIntegrationApiClientError(
+        "Request REJECTED: PV disabled"
+    )
+    with pytest.raises(HomeAssistantError, match="PV disabled"):
+        await hass.services.async_call(
+            DOMAIN, service, {"device_id": device_id, **data}, blocking=True
+        )
+
+    getattr(mock_api, method).side_effect = None
+    mock_config_entry.runtime_data.coordinator.last_update_success = False
+    with pytest.raises(HomeAssistantError, match="Unable to refresh"):
+        await hass.services.async_call(
+            DOMAIN, service, {"device_id": device_id, **data}, blocking=True
         )

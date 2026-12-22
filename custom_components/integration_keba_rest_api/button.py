@@ -28,7 +28,9 @@ async def async_setup_entry(
     """Set up button entities for each discovered wallbox."""
     coordinator = entry.runtime_data.coordinator
 
-    entities: list[WallboxActionButton] = []
+    entities: list[WallboxActionButton | KebaBoostButton] = [
+        KebaBoostButton(coordinator)
+    ]
     for serial in coordinator.data:
         entities.append(WallboxActionButton(coordinator, serial, action="fetch_data"))
         entities.append(WallboxActionButton(coordinator, serial, action="start"))
@@ -107,4 +109,26 @@ class WallboxActionButton(KebaRestIntegrationEntity, ButtonEntity):
             msg = f"Unable to {self.action} charging for wallbox {self.serial}: {exc}"
             raise HomeAssistantError(msg) from exc
 
+        await self.coordinator.async_request_refresh()
+
+
+class KebaBoostButton(KebaRestIntegrationEntity, ButtonEntity):
+    """Cancel a running PV boost; station-wide, on the KEBA System device."""
+
+    _attr_translation_key = "stop_boost"
+    _attr_icon = "mdi:rocket-launch-outline"
+
+    def __init__(self, coordinator: KebaDataUpdateCoordinator) -> None:
+        """Initialize the stop boost button."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_stop_boost_button"
+
+    async def async_press(self) -> None:
+        """Cancel the boost (DELETE /v2/configs/lmgmt/boost) and refresh."""
+        client = self.coordinator.config_entry.runtime_data.client
+        try:
+            await client.async_stop_boost()
+        except KebaRestIntegrationApiClientError as exc:
+            msg = f"Unable to stop the boost: {exc}"
+            raise HomeAssistantError(msg) from exc
         await self.coordinator.async_request_refresh()
