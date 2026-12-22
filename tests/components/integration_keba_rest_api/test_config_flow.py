@@ -18,9 +18,7 @@ from custom_components.integration_keba_rest_api.api import (
 )
 from custom_components.integration_keba_rest_api.const import DOMAIN
 
-WALLBOX_LIST = {
-    "wallboxes": [{"serialNumber": "654321"}, {"serialNumber": "123456"}]
-}
+WALLBOX_LIST = {"wallboxes": [{"serialNumber": "654321"}, {"serialNumber": "123456"}]}
 API_DEVICE_SERIAL = "19326885"
 
 

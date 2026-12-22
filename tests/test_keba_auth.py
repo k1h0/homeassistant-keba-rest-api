@@ -11,9 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-AUTH_SCRIPT = (
-    Path(__file__).parents[1] / "docs" / "keba-rest-api" / "auth.py"
-)
+AUTH_SCRIPT = Path(__file__).parents[1] / "docs" / "keba-rest-api" / "auth.py"
 SPEC = importlib.util.spec_from_file_location("keba_auth", AUTH_SCRIPT)
 assert SPEC is not None
 assert SPEC.loader is not None
