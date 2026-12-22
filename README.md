@@ -90,8 +90,8 @@ current, for example because of its load management; the **Offered current**
 sensor shows what each wallbox actually gets.
 
 The **Price per kWh** sensor shows the price configured on the charging
-station, in the currency configured in Home Assistant. It is *unknown* when no
-price is configured.
+station, in the currency configured in Home Assistant. Without a configured price the
+station reports 0, so the sensor shows 0.
 
 Diagnostic entities on the **KEBA System** device show the OCPP backend:
 **OCPP backend configured**, **OCPP backend connected**, **OCPP status**

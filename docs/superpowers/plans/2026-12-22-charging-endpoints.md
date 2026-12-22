@@ -464,4 +464,7 @@ Entscheidung (mit dem Nutzer abgestimmt): **OCPP hat auch hier Vorrang.** Schalt
 - [x] Failing Tests → FAIL prüfen → implementieren → PASS prüfen
 - [x] Vollständige Checks und Doku
 - [x] Commit `feat: add price sensor and availability switch`
-- [ ] Live-Prüfung: nur mitlesen; nicht schalten
+- [x] Live-Prüfung mit `./scripts/develop`, nur mitlesen. **Nicht geschaltet.** Ergebnis:
+  - `GET /v2/configs/system/price` liefert ohne eingestellten Preis `0` statt `400`. Der Sensor zeigt deshalb `0.0`, README und Mapping sind angepasst.
+  - Der Schalter „Verfügbar“ wird angelegt und zeigt `on` (Zustand `IDLE`). Wegen des OCPP-Backends (`ONLINE`) ist Schalten gesperrt.
+  - Keine Fehler im Log.
