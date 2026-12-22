@@ -270,6 +270,9 @@
             },
             "ocpp_security_profile": {
                 "name": "OCPP security profile"
+            },
+            "price_per_kwh": {
+                "name": "Price per kWh"
             }
         },
         "binary_sensor": {
@@ -292,6 +295,11 @@
         "number": {
             "max_charging_current": {
                 "name": "Max charging current"
+            }
+        },
+        "switch": {
+            "available": {
+                "name": "Available"
             }
         }
     }

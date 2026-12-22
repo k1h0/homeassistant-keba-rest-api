@@ -44,7 +44,7 @@ rules:
     comment: "Exemption evidence: entities extend CoordinatorEntity and the integration has no separate event subscriptions outside the coordinator."
   entity-unique-id:
     status: done
-    comment: "Evidence: wallbox entities use serial plus metric/action IDs, system information entities use entry ID plus endpoint key, update.py uses entry ID plus firmware_update, and the current limit number and button use entry ID plus their key. Tests cover system and wallbox entity setup."
+    comment: "Evidence: wallbox entities use serial plus metric/action IDs, system information entities use entry ID plus endpoint key, update.py uses entry ID plus firmware_update, the current limit number, button and price sensor use entry ID plus their key, and the availability switch uses the wallbox serial. Tests cover system and wallbox entity setup."
   has-entity-name:
     status: done
     comment: "Evidence: entity.py sets _attr_has_entity_name=True for all coordinator entities. Sensor and binary sensor names no longer repeat the wallbox name, and the firmware update entity uses the device name. test_platforms.py and test_update.py verify entity naming."
@@ -64,7 +64,7 @@ rules:
   # Silver
   action-exceptions:
     status: done
-    comment: "Evidence: services.py uses ServiceValidationError for invalid targets and catches Keba API failures as HomeAssistantError for fetch/start/stop actions. Button, number and update entity actions also raise HomeAssistantError for API and device failures, and the current limit number and clear button raise HomeAssistantError when OCPP or a schedule takes priority. Tests cover target validation and service API failure mapping."
+    comment: "Evidence: services.py uses ServiceValidationError for invalid targets and catches Keba API failures as HomeAssistantError for fetch/start/stop actions. Button, number, switch and update entity actions also raise HomeAssistantError for API and device failures, and the current limit number, clear button and availability switch raise HomeAssistantError when OCPP or a schedule takes priority. Tests cover target validation and service API failure mapping."
   config-entry-unloading:
     status: done
     comment: "Evidence: __init__.py async_unload_entry calls async_unload_platforms for PLATFORMS, and test_init.py tests unloading."
@@ -85,7 +85,7 @@ rules:
     comment: "Evidence: KebaDataUpdateCoordinator raises UpdateFailedUnreachable for API communication failures, allowing Home Assistant's coordinator to log the initial unavailability and recovery once at info level. Tests verify the exception mapping and single lost/recovered log across repeated failures."
   parallel-updates:
     status: done
-    comment: "Evidence: all five entity platforms define PARALLEL_UPDATES. Sensor and binary-sensor platforms use 0 because state is coordinator-fetched; button, number and firmware update actions are serialized with a limit of 1."
+    comment: "Evidence: all six entity platforms define PARALLEL_UPDATES. Sensor and binary-sensor platforms use 0 because state is coordinator-fetched; button, number, switch and firmware update actions are serialized with a limit of 1."
   reauthentication-flow:
     status: done
     comment: "Evidence: config_flow.py implements async_step_reauth/reauth_confirm and test_config_flow.py verifies success and recovery."
@@ -141,7 +141,7 @@ rules:
     comment: "Evidence: per-phase voltage, power factor, OCPP charge point ID and OCPP security profile sensors set entity_registry_enabled_default=False; the remaining entities still need review before this rule can be marked done."
   entity-translations:
     status: todo
-    comment: "Evidence: system metadata and per-wallbox firmware sensors have translated names, and buttons and the current limit number use translation keys; existing wallbox sensors and binary sensors still use literal names."
+    comment: "Evidence: system metadata and per-wallbox firmware sensors have translated names, and buttons, the current limit number, the price sensor and the availability switch use translation keys; existing wallbox sensors and binary sensors still use literal names."
   exception-translations:
     status: todo
     comment: "Evidence: button.py, services.py, and update.py raise literal HomeAssistantError messages. translations/en.json and de.json have no exceptions section and no translation_domain/translation_key usage."

@@ -659,3 +659,53 @@ async def test_get_max_current_profile_other_http_error() -> None:
     session.request = AsyncMock(return_value=response)
     with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
         await client.async_get_max_current_profile()
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (0.234, 0.234),
+        (1, 1.0),
+        ("0.234", 0.234),
+        (" 0.3 ", 0.3),
+        ("x", None),
+        ("", None),
+        (True, None),
+        (None, None),
+        ({"price": 0.2}, None),
+        ("nan", None),
+        ("inf", None),
+    ],
+)
+async def test_get_price(payload, expected) -> None:
+    """Test the price per kWh is read as a plain number."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_price() == expected
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    assert kwargs["url"] == "https://wallbox.example/v2/configs/system/price"
+
+
+@pytest.mark.parametrize("available", [True, False])
+async def test_set_availability_request(available) -> None:
+    """Test change availability sends a boolean body."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
+    await client.async_set_availability("123", available=available)
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "post"
+    assert kwargs["url"] == (
+        "https://wallbox.example/v2/wallboxes/123/change-availability"
+    )
+    assert kwargs["data"] == {"available": available}
+
+
+async def test_set_availability_rejected() -> None:
+    """Test a rejected availability change raises an API error."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        return_value={"acceptStatus": "REJECTED", "msg": "Session active"}
+    )
+    with pytest.raises(KebaRestIntegrationApiClientError, match="Session active"):
+        await client.async_set_availability("123", available=False)

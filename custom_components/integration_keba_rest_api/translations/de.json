@@ -285,6 +285,9 @@
             },
             "ocpp_security_profile": {
                 "name": "OCPP-Sicherheitsprofil"
+            },
+            "price_per_kwh": {
+                "name": "Preis pro kWh"
             }
         },
         "binary_sensor": {
@@ -307,6 +310,11 @@
         "number": {
             "max_charging_current": {
                 "name": "Maximaler Ladestrom"
+            }
+        },
+        "switch": {
+            "available": {
+                "name": "Verfügbar"
             }
         }
     }

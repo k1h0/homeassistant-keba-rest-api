@@ -7,6 +7,7 @@ import pytest
 from custom_components.integration_keba_rest_api.current_limit import (
     active_limit_a,
     max_limit_a,
+    ocpp_block_reason,
     write_block_reason,
 )
 
@@ -135,3 +136,22 @@ def test_write_allowed(profile) -> None:
 def test_max_limit(wallboxes, expected) -> None:
     """Test the number maximum follows the largest wallbox maxCurrent (mA)."""
     assert max_limit_a(wallboxes) == expected
+
+
+@pytest.mark.parametrize(
+    ("ocpp_status", "match"),
+    [
+        (None, "OCPP status"),
+        ("ONLINE", "OCPP backend"),
+        ("OFFLINE", "OCPP backend"),
+        ("PENDING", "OCPP backend"),
+        ("STOPPED", None),
+    ],
+)
+def test_ocpp_block_reason(ocpp_status, match) -> None:
+    """Test OCPP blocks local changes unless the OCPP client is stopped."""
+    reason = ocpp_block_reason(ocpp_status)
+    if match is None:
+        assert reason is None
+    else:
+        assert match in reason

@@ -37,6 +37,7 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
     max_current_profile: dict | None = None
     ocpp_host_status: dict | None = None
     ocpp_config: dict | None = None
+    price_per_kwh: float | None = None
 
     async def _async_update_data(self) -> dict:
         """Return mapping serial -> wallbox payload dict."""
@@ -82,14 +83,17 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
         self.max_current_profile = await self._async_get_max_current_profile()
         self.ocpp_host_status = await self._async_get_ocpp_status()
         self.ocpp_config = await self._async_get_ocpp_config()
+        self.price_per_kwh = await self._async_get_price()
         self.logger.debug(
             "Received updated values. data: %s, pv_status: %s, "
-            "max_current_profile: %s, ocpp_status: %s, ocpp_config: %s",
+            "max_current_profile: %s, ocpp_status: %s, ocpp_config: %s, "
+            "price_per_kwh: %s",
             data,
             self.pv_status,
             self.max_current_profile,
             self.ocpp_host_status,
             self.ocpp_config,
+            self.price_per_kwh,
         )
 
         # Persist the refresh token if it changed (e.g. after an automatic re-login)
@@ -140,6 +144,14 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
             return await self.config_entry.runtime_data.client.async_get_ocpp_config()
         except KebaRestIntegrationApiClientError as exc:
             self.logger.debug("Error fetching OCPP config: %s", exc)
+            return None
+
+    async def _async_get_price(self) -> float | None:
+        """Return the price per kWh, or None if no price is configured."""
+        try:
+            return await self.config_entry.runtime_data.client.async_get_price()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Error fetching price: %s", exc)
             return None
 
     async def _async_get_latest_session(self, serial: str) -> dict | None:

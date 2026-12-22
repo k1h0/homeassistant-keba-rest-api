@@ -461,7 +461,7 @@ Entscheidung (mit dem Nutzer abgestimmt): **OCPP hat auch hier Vorrang.** Schalt
 - `KebaPriceSensor(coordinator)`, `translation_key` `price_per_kwh`, unique ID `{entry_id}_price_per_kwh`
 - `KebaAvailabilitySwitch(coordinator, serial)`, `translation_key` `available`, unique ID `wallbox_{sn}_availability`
 
-- [ ] Failing Tests → FAIL prüfen → implementieren → PASS prüfen
-- [ ] Vollständige Checks und Doku
-- [ ] Commit `feat: add price sensor and availability switch`
+- [x] Failing Tests → FAIL prüfen → implementieren → PASS prüfen
+- [x] Vollständige Checks und Doku
+- [x] Commit `feat: add price sensor and availability switch`
 - [ ] Live-Prüfung: nur mitlesen; nicht schalten
