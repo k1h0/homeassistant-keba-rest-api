@@ -389,7 +389,11 @@ Entscheidungen (mit dem Nutzer abgestimmt):
 - [x] FAIL prüfen → implementieren → PASS prüfen
 - [x] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`parallel-updates`, `entity-translations`, `action-exceptions`)
 - [x] Commit `feat: add station max charging current number`
-- [ ] Live-Prüfung: nur mitlesen; nichts setzen oder aufheben
+- [x] Live-Prüfung mit `./scripts/develop`, nur mitlesen. **Nichts gesetzt oder aufgehoben.** Ergebnis:
+  - Number „Maximaler Ladestrom“ und Button „Strombegrenzung aufheben“ werden angelegt. Die Number zeigt `unknown`, weil das Profil fehlt (`404`).
+  - Der OCPP-Status ist `ONLINE`: Die Station hat ein verbundenes OCPP-Backend. **Setzen und Aufheben sind deshalb gesperrt**, wie vorgesehen.
+  - Die OCPP-Sensoren zeigen Backend eingerichtet `on`, verbunden `on`, Status `online`, einen aktuellen Heartbeat und Version `OCPP_16_JSON`. Die Adresse ist gesetzt.
+  - Die API liefert den Port und das Sicherheitsprofil als Strings (`"0"`). Die Integration verarbeitet beides.
 
 ### Task 4.3: OCPP-Sensoren (Nutzerwunsch)
 
