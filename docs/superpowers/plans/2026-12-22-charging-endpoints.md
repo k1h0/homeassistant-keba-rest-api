@@ -317,7 +317,11 @@ Button je Wallbox: `unlock` (`translation_key` `unlock_cable`, Icon `mdi:ev-plug
 - [x] FAIL prüfen → implementieren → PASS prüfen
 - [x] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
 - [x] Commit `feat: add set_phases action, token start and unlock button`
-- [ ] Live-Prüfung mit `./scripts/develop`, nur mitlesen; keine Aktion auslösen
+- [x] Live-Prüfung mit `./scripts/develop`, nur mitlesen. **Keine Aktion ausgelöst.** Ergebnis:
+  - Die Aktion `set_phases` wird registriert, `start_charging` hat das neue Feld `token_id`.
+  - Der Button „Kabel entriegeln“ wird je Wallbox angelegt und ist aktiviert.
+  - Die Polls laufen weiter ohne Fehler. Es ging kein Request an `unlock` oder `phase-toggle`.
+  - Offen, weil nur durch Auslösen prüfbar: der tatsächliche Erfolgs-Body von `phase-toggle`, ob die Wallbox umschalten kann (`405`) und wie sie ein Entriegeln während des Ladens ablehnt.
 
 ## Schritt 4 (Skizze): Ladestrombegrenzung
 
