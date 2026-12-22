@@ -181,7 +181,12 @@ Unique IDs: `wallbox_{serial}_sessionEnergy`, `…_sessionDuration`, `…_sessio
 - [x] **Step 4: Vollständige Checks** (ruff, mypy, pytest mit Coverage über 95 % pro Modul)
 - [x] **Step 5:** README, `integration_mapping.md` und die Evidence in `quality_scale.yaml` aktualisieren
 - [x] **Step 6: Commit** `feat: add charging session sensors`
-- [ ] **Step 7: Live-Prüfung** mit `./scripts/develop`, nur mitlesen: Einheit der Timestamps (ms) und `energyConsumed` (mWh) am echten Payload bestätigen
+- [x] **Step 7: Live-Prüfung** mit `./scripts/develop`, nur mitlesen. Bestätigt:
+  - `endDate - startDate` ist gleich `duration`. Beide Werte sind in ms.
+  - `energyConsumed` ist gleich `endingMeterValue - startingMeterValue`, also mWh.
+  - `energyConsumedInKwh` ist auf ganze kWh gerundet (20.0 statt 20.7558) und taugt deshalb nur als Fallback.
+  - Ohne konfigurierten Preis (`price: 0.0`) fehlt `totalPrice`, und die Kosten sind `unknown`.
+  - Der Filter `SOCKET_SERIAL_NUMBER%3D<sn>` wird korrekt ausgewertet.
 
 ## Schritt 2 (Skizze): PV-Status und Boost
 
