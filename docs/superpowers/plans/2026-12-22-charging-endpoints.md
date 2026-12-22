@@ -190,12 +190,71 @@ Unique IDs: `wallbox_{serial}_sessionEnergy`, `…_sessionDuration`, `…_sessio
   - Ohne konfigurierten Preis (`price: 0.0`) fehlt `totalPrice`, und die Kosten sind `unknown`.
   - Der Filter `SOCKET_SERIAL_NUMBER%3D<sn>` wird korrekt ausgewertet.
 
-## Schritt 2 (Skizze): PV-Status und Boost
+## Schritt 2: PV-Status und Boost
 
-- `GET /v2/configs/lmgmt/pvstatus` liefert `pvStatus` (ENUM `PVStatus`) und `timeLeftSec`.
-- `POST /v2/configs/lmgmt/boost` mit Body `{"duration": <s>}` und `DELETE /v2/configs/lmgmt/boost`.
-- Beides gilt für die ganze Ladestation, deshalb hängen die Entitäten am System-Device. Daraus werden ein Service `start_boost(duration)` und ein Button „Boost abbrechen“.
-- Vorab zu klären: wie sich die Endpunkte verhalten, wenn PV deaktiviert ist (400/500?).
+Ergebnis der Schema-Prüfung:
+
+| Operation | Vertrag | Verwendung |
+|---|---|---|
+| `GET /v2/configs/lmgmt/pvstatus` | `200`: `{"pvStatus": PVStatus, "timeLeftSec": int}`; `400`/`500`: `V2ResponseMessage` | Abfrage bei jedem Poll des Wallbox-Coordinators |
+| `POST /v2/configs/lmgmt/boost` | Body `{"duration": <Sekunden>}`; `200`/`400`/`500`: `V2ResponseMessage` | Aktion `start_boost` |
+| `DELETE /v2/configs/lmgmt/boost` | ohne Body; `200`/`400`/`500`: `V2ResponseMessage` | Aktion `stop_boost` und Button „Boost beenden“ |
+
+- `PVStatus` hat die Werte `PV_NONE`, `PV_PRE_CHARGING`, `PV_OPTIMIZING`, `PV_X1_ACTIVE` und `PV_BOOST`. `PV_NONE` bedeutet zweierlei: PV ist deaktiviert, oder PV ist aktiv, aber es läuft gerade nichts.
+- Ein `V2ResponseMessage` mit `acceptStatus` `REJECTED`, `NOT_FOUND` oder `FAILED` gilt als Fehler, auch wenn der HTTP-Status 200 ist.
+- Alle drei Operationen gelten für die ganze Ladestation, nicht für eine einzelne Wallbox. Deshalb hängen die Entitäten am Gerät **KEBA System**. Als Ziel der Aktionen kann ein beliebiges Gerät des Config-Entries gewählt werden, also das System-Gerät oder eine Wallbox.
+
+Entitäten am System-Gerät:
+
+| Entität (`translation_key`) | Quelle | Details |
+|---|---|---|
+| Sensor `pv_status`, ENUM | `pvStatus` | Optionen ohne das Präfix `PV_`, kleingeschrieben: `none`, `pre_charging`, `optimizing`, `x1_active`, `boost` |
+| Sensor `pv_time_left`, DURATION | `timeLeftSec` | in s, angezeigt in min; `None`, wenn der Wert fehlt |
+| Button `stop_boost` | `DELETE …/boost` | danach Refresh des Coordinators |
+
+Aktionen:
+- `start_boost`: Felder `device_id` (Pflicht) und `duration` (Pflicht, HA-Duration-Selector, größer als 0). Gesendet wird `{"duration": int(total_seconds)}`, danach folgt ein Refresh.
+- `stop_boost`: Feld `device_id`, danach folgt ein Refresh.
+
+Unique IDs: `{entry_id}_pv_status`, `{entry_id}_pv_time_left`, `{entry_id}_stop_boost_button`.
+
+### Review Focus (Schritt 2)
+
+1. **PV-Endpunkt nicht verfügbar** (`400`/`500`, z. B. ohne PV-Konfiguration). Erwartet wird, dass die Wallbox-Daten weiter aktualisiert werden und `pv_status` `None` ist, ohne `UpdateFailed`. Test: `test_wallbox_coordinator_pv_status_error`.
+2. **Boost wird abgelehnt**: HTTP 200 mit `acceptStatus: REJECTED`. Erwartet wird ein `HomeAssistantError` mit der Meldung der API, kein stiller Erfolg. Tests: `test_boost_rejected_raises`, `test_start_boost_service_errors`.
+3. **Dauer 0 oder negativ** in `start_boost`. Erwartet wird ein `ServiceValidationError`, bevor ein Request gesendet wird. Test: `test_start_boost_service_invalid_duration`.
+4. **Ziel ist das System-Gerät**, das keine Seriennummer hat. Erwartet wird, dass das Ziel aufgelöst wird; für Start/Stop des Ladens gilt dagegen weiterhin, dass eine Wallbox nötig ist. Test: `test_resolve_entry_target_system_device`.
+5. **Unbekannter `pvStatus`** oder ein Payload, der kein Dict ist. Erwartet wird `None`. Test: `test_pv_sensors_unknown_values`.
+
+### Task 2.1: API-Methoden und Abfrage im Coordinator
+
+**Files:** `api.py`, `coordinator.py`, `tests/conftest.py`, `test_api.py`, `test_coordinator.py`
+
+**Interfaces:**
+- `async_get_pv_status() -> dict | None`
+- `async_start_boost(duration: int) -> Any`
+- `async_stop_boost() -> Any`
+- `_raise_if_not_accepted(resp: Any) -> None` wirft `KebaRestIntegrationApiClientError`, wenn `acceptStatus` nicht `ACCEPTED` ist.
+- `KebaDataUpdateCoordinator.pv_status: dict | None`. Der Wert wird bei jedem Poll gesetzt und ist bei einem Fehler `None`. Er liegt außerhalb von `data`, damit `data` weiterhin von Seriennummer auf Wallbox abbildet.
+
+- [ ] Failing Tests: `test_endpoint_methods` (neue Methoden), `test_start_boost_payload`, `test_boost_rejected_raises`, `test_get_pv_status_invalid`, `test_wallbox_coordinator_pv_status`, `test_wallbox_coordinator_pv_status_error`
+- [ ] FAIL prüfen → implementieren → PASS prüfen
+- [ ] Commit `feat: fetch PV status and add boost API calls`
+
+### Task 2.2: Entitäten und Aktionen
+
+**Files:** `sensor.py`, `button.py`, `services.py`, `services.yaml`, `strings.json`, `translations/*.json`, `test_platforms.py`, `test_services.py`
+
+**Interfaces:**
+- `PV_STATUS_OPTIONS: list[str]` in `sensor.py`
+- `KebaPvSensor(coordinator, key)` und `KebaBoostButton(coordinator)`, beide am System-Gerät (Default von `KebaRestIntegrationEntity`)
+- `_resolve_entry_target(hass, call) -> KebaRestIntegrationConfigEntry` in `services.py`. `_resolve_device_target` verwendet diese Funktion intern.
+
+- [ ] Failing Tests: `test_pv_sensor_values`, `test_pv_sensors_unknown_values`, `test_stop_boost_button`, `test_resolve_entry_target_system_device`, `test_boost_services`, `test_start_boost_service_invalid_duration`, `test_start_boost_service_errors`; Anpassung der Entitätsanzahlen in `test_platform_setup_and_dynamic_entities`
+- [ ] FAIL prüfen → implementieren → PASS prüfen
+- [ ] Vollständige Checks; README (Aktionen, Entitäten), `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
+- [ ] Commit `feat: add PV status sensors and boost actions`
+- [ ] Live-Prüfung mit `./scripts/develop`, nur mitlesen: `pvstatus` ansehen. **Boost nicht auslösen**, weil die Wallbox in Betrieb ist.
 
 ## Schritt 3 (Skizze): Ladesteuerung
 
