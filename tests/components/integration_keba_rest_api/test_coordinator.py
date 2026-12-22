@@ -16,9 +16,12 @@ from custom_components.integration_keba_rest_api.api import (
     KebaRestIntegrationApiClientError,
 )
 from custom_components.integration_keba_rest_api.coordinator import (
+    UPDATE_CHECK_INTERVAL,
+    UPDATE_LOCKED_INTERVAL,
     KebaDataUpdateCoordinator,
     KebaUpdateCoordinator,
     _extract_version,
+    bounded_percentage,
 )
 from custom_components.integration_keba_rest_api.data import (
     KebaRestIntegrationData,
@@ -469,3 +472,111 @@ async def test_wallbox_coordinator_price(hass, mock_config_entry, mock_api):
     data = await coordinator._async_update_data()
     assert "123456" in data
     assert coordinator.price_per_kwh is None
+
+
+def make_update_coordinator(hass, mock_config_entry, mock_api) -> KebaUpdateCoordinator:
+    """Create an update coordinator with the hourly default interval."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    return KebaUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba-updates",
+        config_entry=mock_config_entry,
+        update_interval=UPDATE_CHECK_INTERVAL,
+    )
+
+
+async def test_update_coordinator_running_update(hass, mock_config_entry, mock_api):
+    """A held lock adds the running update's progress and polls every minute."""
+    coordinator = make_update_coordinator(hass, mock_config_entry, mock_api)
+    mock_api.async_is_update_locked.return_value = True
+    mock_api.async_get_update_request_status.return_value = {
+        "updateProcessStatus": "DOWNLOADING",
+        "firmwareDownloadPercent": 140,
+        "length": 50,
+        "size": 100,
+    }
+
+    state = await coordinator._async_update_data()
+
+    assert state.update_locked is True
+    assert state.status == "DOWNLOADING"
+    assert state.update_percentage == 100
+    assert (state.length, state.size) == (50, 100)
+    assert coordinator.update_interval == UPDATE_LOCKED_INTERVAL
+
+    mock_api.async_is_update_locked.return_value = False
+    state = await coordinator._async_update_data()
+
+    assert state.update_locked is False
+    assert state.status is None
+    assert coordinator.update_interval == UPDATE_CHECK_INTERVAL
+
+
+async def test_update_coordinator_no_lock_skips_status(
+    hass, mock_config_entry, mock_api
+):
+    """Without a lock the possibly stale request status is not read."""
+    coordinator = make_update_coordinator(hass, mock_config_entry, mock_api)
+    state = await coordinator._async_update_data()
+    assert state.update_locked is False
+    assert state.status is None
+    mock_api.async_get_update_request_status.assert_not_awaited()
+    assert coordinator.update_interval == UPDATE_CHECK_INTERVAL
+
+
+async def test_update_coordinator_lock_with_portal_error(
+    hass, mock_config_entry, mock_api
+):
+    """The lock is reported even when no portal information is cached."""
+    coordinator = make_update_coordinator(hass, mock_config_entry, mock_api)
+    mock_api.async_is_update_locked.return_value = True
+    mock_api.async_get_update_portal_with_status.side_effect = (
+        KebaRestIntegrationApiClientError("missing")
+    )
+    state = await coordinator._async_update_data()
+    assert state.update_locked is True
+    assert state.status == "INSTALLED"
+
+
+async def test_update_coordinator_lock_error(hass, mock_config_entry, mock_api):
+    """A failing lock query leaves the lock unknown and the interval unchanged."""
+    coordinator = make_update_coordinator(hass, mock_config_entry, mock_api)
+    coordinator.update_interval = UPDATE_LOCKED_INTERVAL
+    mock_api.async_is_update_locked.side_effect = KebaRestIntegrationApiClientError(
+        "down"
+    )
+    state = await coordinator._async_update_data()
+    assert state.update_locked is None
+    assert state.installed_version == "1.2.3"
+    assert coordinator.update_interval == UPDATE_LOCKED_INTERVAL
+
+
+@pytest.mark.parametrize(
+    "status_result",
+    [KebaRestIntegrationApiClientError("down"), "not json"],
+)
+async def test_update_coordinator_lock_without_status(
+    hass, mock_config_entry, mock_api, status_result
+):
+    """A held lock without a readable status still counts as running."""
+    coordinator = make_update_coordinator(hass, mock_config_entry, mock_api)
+    mock_api.async_is_update_locked.return_value = True
+    if isinstance(status_result, Exception):
+        mock_api.async_get_update_request_status.side_effect = status_result
+    else:
+        mock_api.async_get_update_request_status.return_value = status_result
+    state = await coordinator._async_update_data()
+    assert state.update_locked is True
+    assert state.status is None
+    assert coordinator.update_interval == UPDATE_LOCKED_INTERVAL
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(50, 50), (-5, 0), (150, 100), (None, None), ("50", None), (True, None)],
+)
+def test_bounded_percentage(value, expected):
+    """Download percentages are clamped and invalid values dropped."""
+    assert bounded_percentage(value) == expected

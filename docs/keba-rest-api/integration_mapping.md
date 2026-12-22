@@ -58,6 +58,23 @@ on the `KEBA System` device for the config entry. Optional information endpoint
 failures are logged without making wallbox sensors or the update entity
 unavailable.
 
+## Firmware update entity
+
+The hourly update coordinator also drives the system-wide firmware update:
+
+| API operation | Expected payload | Consumer |
+| --- | --- | --- |
+| `GET /v2/updates/portal` | `V2UpdateResponse` (200), `CheckDate` (202 = no update) | Latest version, release notes, install location |
+| `POST /v2/updates/portal/check` | `V2UpdateRequest` (200) or empty (204) | Fresh portal check at setup and on `update_entity` |
+| `GET /v2/updates/lock` | 200 while an update runs, 404 otherwise | `in_progress`, also for updates started outside Home Assistant; install is refused while held |
+| `GET /v2/updates/request/status` | `V2StatusResponse` | Status and download percentage; read by the coordinator only while the lock is held |
+| `POST /v2/updates/request` | `V2ResponseMessage` | Install action; `acceptStatus` other than `ACCEPTED` fails |
+| `GET /v2/updates/log` | `V2ResponseMessage` with log lines | Redacted diagnostics after an install ends |
+
+While the lock is held, the update coordinator refreshes every minute instead
+of every hour. Without a lock the request status is not read, because it keeps
+reporting the previous update's result until a new one starts.
+
 ## Wallbox fields used by entities
 
 The wallbox detail object is the primary source for entities.

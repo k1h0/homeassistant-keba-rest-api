@@ -27,7 +27,11 @@ from .api import (
     KebaRestIntegrationApiClientError,
 )
 from .const import DOMAIN, LOGGER
-from .coordinator import KebaDataUpdateCoordinator, KebaUpdateCoordinator
+from .coordinator import (
+    UPDATE_CHECK_INTERVAL,
+    KebaDataUpdateCoordinator,
+    KebaUpdateCoordinator,
+)
 from .data import KebaRestIntegrationData
 from .services import (
     async_register_wallbox_services,
@@ -106,7 +110,7 @@ async def async_setup_entry(
         logger=LOGGER,
         name=f"{DOMAIN}_updates",
         config_entry=entry,
-        update_interval=timedelta(hours=1),
+        update_interval=UPDATE_CHECK_INTERVAL,
         always_update=False,
     )
     entry.runtime_data = KebaRestIntegrationData(

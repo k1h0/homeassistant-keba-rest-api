@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import (
@@ -20,6 +21,9 @@ from .api import (
 from .data import KebaUpdateState
 
 _NO_UPDATE_STATUS = 202
+UPDATE_CHECK_INTERVAL = timedelta(hours=1)
+# Follow a running update closely, also one started outside Home Assistant.
+UPDATE_LOCKED_INTERVAL = timedelta(minutes=1)
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -187,6 +191,7 @@ class KebaUpdateCoordinator(DataUpdateCoordinator[KebaUpdateState]):
                 "REST API changelog", client.async_get_version_changelog
             ),
         )
+        await self._async_apply_running_update(state)
 
         try:
             portal, portal_status = await client.async_get_update_portal_with_status()
@@ -225,6 +230,41 @@ class KebaUpdateCoordinator(DataUpdateCoordinator[KebaUpdateState]):
             state.status,
         )
         return state
+
+    async def _async_apply_running_update(self, state: KebaUpdateState) -> None:
+        """Add lock and progress of a running update and adapt the interval."""
+        client = self.config_entry.runtime_data.client
+        try:
+            state.update_locked = await client.async_is_update_locked()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Unable to read the KEBA update lock: %s", exc)
+            return
+
+        interval = (
+            UPDATE_LOCKED_INTERVAL if state.update_locked else UPDATE_CHECK_INTERVAL
+        )
+        if interval != self.update_interval:
+            self.logger.debug(
+                "KEBA update lock %s; checking updates every %s",
+                "held" if state.update_locked else "released",
+                interval,
+            )
+            self.update_interval = interval
+
+        if not state.update_locked:
+            return
+        try:
+            response = await client.async_get_update_request_status()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Unable to read the running KEBA update: %s", exc)
+            return
+        if isinstance(response, dict):
+            state.status = response.get("updateProcessStatus")
+            state.update_percentage = bounded_percentage(
+                response.get("firmwareDownloadPercent")
+            )
+            state.length = response.get("length")
+            state.size = response.get("size")
 
     async def _async_get_optional_info(
         self,
@@ -276,6 +316,13 @@ def _extract_version(
             return max(newer, key=_version_key)
 
     return candidates[-1]
+
+
+def bounded_percentage(value: Any) -> int | None:
+    """Return a download percentage clamped to 0..100, or None if invalid."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return max(0, min(value, 100))
+    return None
 
 
 def _version_key(version: str) -> tuple[int, int, int]:
