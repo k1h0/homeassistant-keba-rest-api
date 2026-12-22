@@ -32,6 +32,8 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
     """Class to manage fetching data from the API."""
 
     config_entry: KebaRestIntegrationConfigEntry
+    # System-wide PV status; kept outside `data`, which maps serial -> wallbox.
+    pv_status: dict | None = None
 
     async def _async_update_data(self) -> dict:
         """Return mapping serial -> wallbox payload dict."""
@@ -73,7 +75,10 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
                     "Unexpected error fetching wallbox %s",
                     serial,
                 )
-        self.logger.debug("Received updated values. data: %s", data)
+        self.pv_status = await self._async_get_pv_status()
+        self.logger.debug(
+            "Received updated values. data: %s, pv_status: %s", data, self.pv_status
+        )
 
         # Persist the refresh token if it changed (e.g. after an automatic re-login)
         new_rt = self.config_entry.runtime_data.client.get_refresh_token()
@@ -84,6 +89,14 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
             )
 
         return data
+
+    async def _async_get_pv_status(self) -> dict | None:
+        """Return the PV status, or None if the station does not provide it."""
+        try:
+            return await self.config_entry.runtime_data.client.async_get_pv_status()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Error fetching PV status: %s", exc)
+            return None
 
     async def _async_get_latest_session(self, serial: str) -> dict | None:
         """Return the latest session; keep the previous one if the query fails."""

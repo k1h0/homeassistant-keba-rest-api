@@ -345,3 +345,36 @@ async def test_wallbox_persists_changed_refresh_token(
     )
     await coordinator._async_update_data()
     assert mock_config_entry.data["refreshToken"] == "changed"
+
+
+async def test_wallbox_coordinator_pv_status(hass, mock_config_entry, mock_api):
+    """Test the PV status is stored next to, not inside, the wallbox data."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert coordinator.pv_status is None
+    data = await coordinator._async_update_data()
+    assert set(data) == {"123456"}
+    assert coordinator.pv_status == {"pvStatus": "PV_BOOST", "timeLeftSec": 900}
+
+
+async def test_wallbox_coordinator_pv_status_error(hass, mock_config_entry, mock_api):
+    """Test a failing PV status query does not fail the wallbox update."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    await coordinator._async_update_data()
+    mock_api.async_get_pv_status.side_effect = KebaRestIntegrationApiClientError("400")
+    data = await coordinator._async_update_data()
+    assert "123456" in data
+    assert coordinator.pv_status is None

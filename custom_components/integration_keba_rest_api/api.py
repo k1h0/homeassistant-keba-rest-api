@@ -43,6 +43,19 @@ def _verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
     response.raise_for_status()
 
 
+_ACCEPTED = "ACCEPTED"
+
+
+def _raise_if_not_accepted(resp: Any) -> None:
+    """Raise if a V2ResponseMessage reports that the request was not accepted."""
+    if not isinstance(resp, dict):
+        return
+    status = resp.get("acceptStatus")
+    if status is not None and status != _ACCEPTED:
+        msg = f"Request {status}: {resp.get('msg') or 'no details'}"
+        raise KebaRestIntegrationApiClientError(msg)
+
+
 class KebaRestIntegrationApiClient:
     """Sample API Client with JWT support for login and refresh."""
 
@@ -130,6 +143,48 @@ class KebaRestIntegrationApiClient:
             return None
         latest = sessions[0]
         return latest if isinstance(latest, dict) else None
+
+    async def async_get_pv_status(self) -> dict | None:
+        """
+        Get the PV charging status of the charging station.
+
+        API: GET /v2/configs/lmgmt/pvstatus
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2PVStatusResponse)
+        """
+        resp = await self._api_wrapper(
+            method="get",
+            url=self._url + "/v2/configs/lmgmt/pvstatus",
+        )
+        return resp if isinstance(resp, dict) else None
+
+    async def async_start_boost(self, duration: int) -> Any:
+        """
+        Boost the charging session for the given number of seconds.
+
+        API: POST /v2/configs/lmgmt/boost with V2PVBoostRequest {"duration": s}
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2ResponseMessage)
+        """
+        resp = await self._api_wrapper(
+            method="post",
+            url=self._url + "/v2/configs/lmgmt/boost",
+            data={"duration": duration},
+        )
+        _raise_if_not_accepted(resp)
+        return resp
+
+    async def async_stop_boost(self) -> Any:
+        """
+        Cancel a running boost.
+
+        API: DELETE /v2/configs/lmgmt/boost
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2ResponseMessage)
+        """
+        resp = await self._api_wrapper(
+            method="delete",
+            url=self._url + "/v2/configs/lmgmt/boost",
+        )
+        _raise_if_not_accepted(resp)
+        return resp
 
     async def async_set_wallbox_start_charging(self, serial_number: str) -> Any:
         """

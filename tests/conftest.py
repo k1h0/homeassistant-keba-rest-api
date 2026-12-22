@@ -101,6 +101,11 @@ def mock_api(wallbox_detail: dict, session_detail: dict) -> MagicMock:
     )
     client.async_get_wallbox = AsyncMock(return_value=wallbox_detail)
     client.async_get_latest_session = AsyncMock(return_value=session_detail)
+    client.async_get_pv_status = AsyncMock(
+        return_value={"pvStatus": "PV_BOOST", "timeLeftSec": 900}
+    )
+    client.async_start_boost = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
+    client.async_stop_boost = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
     client.async_get_api_version = AsyncMock(return_value="2.5.0")
     client.async_get_package_version = AsyncMock(return_value="1.2.3")
     client.async_get_device_serial_number = AsyncMock(return_value="123456")
