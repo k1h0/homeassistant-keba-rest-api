@@ -115,14 +115,11 @@ def _write_tokens(path: Path, tokens: dict[str, str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if os.name == "posix" and stat.S_IMODE(path.parent.stat().st_mode) & 0o077:
         message = (
-            f"Token directory permissions are too open: {path.parent} "
-            "(expected 0700)"
+            f"Token directory permissions are too open: {path.parent} (expected 0700)"
         )
         raise AuthError(message)
 
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=".tokens-", dir=path.parent
-    )
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".tokens-", dir=path.parent)
     temporary_path = Path(temporary_name)
     try:
         if os.name == "posix":
@@ -164,9 +161,7 @@ def _login(args: argparse.Namespace) -> None:
         "refreshToken": _required_token(response, "refreshToken"),
     }
     _write_tokens(args.token_file, tokens)
-    sys.stderr.write(
-        f"Access and refresh tokens saved securely to {args.token_file}\n"
-    )
+    sys.stderr.write(f"Access and refresh tokens saved securely to {args.token_file}\n")
 
 
 def _refresh(args: argparse.Namespace) -> None:
@@ -219,16 +214,12 @@ def main() -> int:
     token_parser = commands.add_parser(
         "access-token", help="Print the saved access token to stdout"
     )
-    token_parser.add_argument(
-        "--token-file", type=Path, default=DEFAULT_TOKEN_FILE
-    )
+    token_parser.add_argument("--token-file", type=Path, default=DEFAULT_TOKEN_FILE)
 
     config_parser = commands.add_parser(
         "curl-config", help="Print a cURL config header for process substitution"
     )
-    config_parser.add_argument(
-        "--token-file", type=Path, default=DEFAULT_TOKEN_FILE
-    )
+    config_parser.add_argument("--token-file", type=Path, default=DEFAULT_TOKEN_FILE)
 
     args = parser.parse_args()
     try:
@@ -241,7 +232,7 @@ def main() -> int:
             if args.command == "access-token":
                 sys.stdout.write(tokens["accessToken"] + "\n")
             else:
-                header = f'Authorization: Bearer {tokens["accessToken"]}'
+                header = f"Authorization: Bearer {tokens['accessToken']}"
                 sys.stdout.write(f"header = {json.dumps(header)}\n")
     except (AuthError, OSError) as exc:
         sys.stderr.write(f"error: {exc}\n")

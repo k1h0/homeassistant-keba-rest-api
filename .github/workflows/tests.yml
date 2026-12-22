@@ -23,6 +23,6 @@ jobs:
           python-version: "3.14"
           cache: pip
       - name: Install requirements
-        run: python3 -m pip install -r requirements_dev.txt
+        run: scripts/setup
       - name: Run tests
         run: python3 -m pytest --cov=custom_components/integration_keba_rest_api --cov-report=term-missing
