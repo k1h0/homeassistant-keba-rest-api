@@ -33,13 +33,15 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         _errors = {}
         if user_input is not None:
             try:
-                tokens, api_device_serial, wallbox_serials = (
-                    await self._test_credentials(
-                        url=user_input[CONF_URL],
-                        username=user_input[CONF_USERNAME],
-                        password=user_input[CONF_PASSWORD],
-                        identify_api_device=True,
-                    )
+                (
+                    tokens,
+                    api_device_serial,
+                    wallbox_serials,
+                ) = await self._test_credentials(
+                    url=user_input[CONF_URL],
+                    username=user_input[CONF_USERNAME],
+                    password=user_input[CONF_PASSWORD],
+                    identify_api_device=True,
                 )
             except KebaRestIntegrationApiClientAuthenticationError as exception:
                 LOGGER.warning(exception)
@@ -127,12 +129,14 @@ class KebaFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             try:
-                tokens, _api_device_serial, _wallbox_serials = (
-                    await self._test_credentials(
-                        url=self._reauth_entry[CONF_URL],
-                        username=self._reauth_entry[CONF_USERNAME],
-                        password=user_input[CONF_PASSWORD],
-                    )
+                (
+                    tokens,
+                    _api_device_serial,
+                    _wallbox_serials,
+                ) = await self._test_credentials(
+                    url=self._reauth_entry[CONF_URL],
+                    username=self._reauth_entry[CONF_USERNAME],
+                    password=user_input[CONF_PASSWORD],
                 )
             except KebaRestIntegrationApiClientAuthenticationError as exception:
                 LOGGER.warning(exception)

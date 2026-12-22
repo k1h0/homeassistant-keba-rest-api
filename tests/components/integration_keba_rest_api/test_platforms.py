@@ -140,9 +140,7 @@ def test_wallboxes_have_distinct_device_identifiers(
     assert first_info.sw_version == "1.2.3"
 
 
-def test_system_info_sensors_share_system_device(
-    hass, mock_config_entry
-) -> None:
+def test_system_info_sensors_share_system_device(hass, mock_config_entry) -> None:
     """Test endpoint information sensors share one named system device."""
     mock_config_entry.add_to_hass(hass)
     changelog = "## 2.5.1\n\n" + ("release note " * 40)
@@ -162,20 +160,14 @@ def test_system_info_sensors_share_system_device(
         "serial_number": "29547280",
         "api_changelog": "2.5.1",
     }
-    sensors = [
-        KebaSystemInfoSensor(coordinator, key) for key in expected_values
-    ]
-    expected_device_info = system_device_info(
-        mock_config_entry, "29547280", "2.1.0"
-    )
+    sensors = [KebaSystemInfoSensor(coordinator, key) for key in expected_values]
+    expected_device_info = system_device_info(mock_config_entry, "29547280", "2.1.0")
     for sensor, (key, value) in zip(sensors, expected_values.items(), strict=True):
         assert sensor.unique_id == f"{mock_config_entry.entry_id}_{key}"
         assert sensor.native_value == value
         assert sensor._attr_entity_category == "diagnostic"
         assert sensor._attr_device_info == expected_device_info
-    assert expected_device_info.identifiers == {
-        (DOMAIN, mock_config_entry.entry_id)
-    }
+    assert expected_device_info.identifiers == {(DOMAIN, mock_config_entry.entry_id)}
     assert expected_device_info.name == "KEBA System"
 
     changelog_sensor = sensors[-1]
@@ -261,9 +253,7 @@ async def test_platform_setup_and_dynamic_entities(
         entity for entity in entities if isinstance(entity, KebaSystemInfoSensor)
     ]
     assert len(system_entities) == 4
-    expected_system_device_info = system_device_info(
-        mock_config_entry, None, "1.2.3"
-    )
+    expected_system_device_info = system_device_info(mock_config_entry, None, "1.2.3")
     assert all(
         entity._attr_device_info == expected_system_device_info
         for entity in system_entities
