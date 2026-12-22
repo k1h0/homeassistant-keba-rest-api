@@ -1,7 +1,5 @@
 -r requirements_lint.txt
 colorlog==6.12.0
-# Must match the version pinned by Home Assistant (package_constraints.txt)
-habluetooth==7.2.1
 homeassistant==2026.12.2
 mypy==2.4.1
 pytest==9.2.0

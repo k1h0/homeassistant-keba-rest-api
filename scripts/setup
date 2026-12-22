@@ -7,4 +7,13 @@ cd "$(dirname "$0")/.."
 # Install common requirements (pip) first so any pip upgrade completes
 # before the rest of the dependencies are installed.
 python3 -m pip install --requirement requirements_common.txt
-python3 -m pip install --requirement requirements_dev.txt
+
+# Install Home Assistant without dependencies first to get the constraints file
+# it ships with. Installing everything else against that file keeps transitive
+# dependencies (e.g. habluetooth) at the versions tested with this HA release.
+ha_requirement="$(grep '^homeassistant==' requirements_dev.txt)"
+python3 -m pip install --no-deps "${ha_requirement}"
+ha_dir="$(python3 -c 'from importlib.util import find_spec; print(find_spec("homeassistant").submodule_search_locations[0])')"
+python3 -m pip install \
+    --requirement requirements_dev.txt \
+    --constraint "${ha_dir}/package_constraints.txt"
