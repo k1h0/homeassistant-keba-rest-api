@@ -154,6 +154,19 @@
       },
       "session_total_price": {
         "name": "Session cost"
+      },
+      "pv_status": {
+        "name": "PV charging status",
+        "state": {
+          "none": "Inactive",
+          "pre_charging": "Pre-charging",
+          "optimizing": "Optimizing",
+          "x1_active": "X1 boost active",
+          "boost": "Boost active"
+        }
+      },
+      "pv_time_left": {
+        "name": "PV time left"
       }
     },
     "binary_sensor": {
@@ -165,6 +178,11 @@
       },
       "reserved": {
         "name": "Reserved"
+      }
+    },
+    "button": {
+      "stop_boost": {
+        "name": "Stop boost"
       }
     }
   }

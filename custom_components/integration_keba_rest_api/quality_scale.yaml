@@ -2,7 +2,7 @@ rules:
   # Bronze
   action-setup:
     status: done
-    comment: "Evidence: __init__.py async_setup calls async_register_wallbox_services(hass), and services.py registers the fetch/start/stop handlers once."
+    comment: "Evidence: __init__.py async_setup calls async_register_wallbox_services(hass), and services.py registers the fetch/start/stop charging and start/stop boost handlers once."
   appropriate-polling:
     status: done
     comment: "Evidence: async_setup_entry sets the wallbox coordinator to a fixed 60-second interval for timely status updates without excessive polling; the options flow has no polling field. test_init.py verifies this interval and the separate hourly update interval."
@@ -23,7 +23,7 @@ rules:
     comment: "Exemption evidence: manifest.json declares no requirements/package dependency; api.py uses Home Assistant-provided aiohttp."
   docs-actions:
     status: done
-    comment: "Evidence: README.md documents all three registered actions, their behavior, and the required device_id wallbox target. The manifest links to the custom integration's own documentation."
+    comment: "Evidence: README.md documents all five registered actions, their behavior, and the required device_id target (a wallbox for charging actions, any device of the entry for the station-wide boost actions). The manifest links to the custom integration's own documentation."
   docs-conditions:
     status: exempt
     comment: "Exemption evidence: repository search finds no conditions.py or condition registration."

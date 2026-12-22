@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 
 from .api import KebaRestIntegrationApiClientError
@@ -22,6 +23,8 @@ _LOGGER = logging.getLogger(__name__)
 SERVICE_FETCH_DATA = "fetch_data"
 SERVICE_START_CHARGING = "start_charging"
 SERVICE_STOP_CHARGING = "stop_charging"
+SERVICE_START_BOOST = "start_boost"
+SERVICE_STOP_BOOST = "stop_boost"
 GLOBAL_SERVICE_SCHEMA = vol.Schema({}, extra=vol.ALLOW_EXTRA)
 
 
@@ -34,16 +37,11 @@ def _as_list(value: Any) -> list[str]:
     return [str(value)]
 
 
-def _resolve_device_target(
+def _resolve_target(
     hass: HomeAssistant,
     call: ServiceCall,
-) -> tuple[KebaRestIntegrationConfigEntry, str]:
-    """
-    Resolve selected device target to integration entry and wallbox serial.
-
-    The selected device must belong to this integration and expose a
-    `(DOMAIN, serial)` device identifier.
-    """
+) -> tuple[KebaRestIntegrationConfigEntry, dr.AnyDeviceEntry]:
+    """Resolve the selected device to its loaded integration entry."""
     device_ids = _as_list(call.data.get("device_id"))
     if not device_ids and isinstance(call.data.get("target"), dict):
         device_ids = _as_list(call.data["target"].get("device_id"))
@@ -68,7 +66,6 @@ def _resolve_device_target(
         msg = "No loaded config entry available for this integration."
         raise ServiceValidationError(msg)
 
-    target_entry: KebaRestIntegrationConfigEntry | None = None
     config_entry_ids = (
         [device_entry.config_entry_id]
         if device_entry.config_entry_id is not None
@@ -76,13 +73,37 @@ def _resolve_device_target(
     )
     for entry_id in config_entry_ids:
         if entry_id in entries_by_id:
-            target_entry = entries_by_id[entry_id]
-            break
+            return entries_by_id[entry_id], device_entry
 
-    if target_entry is None:
-        msg = "Selected device is not linked to a loaded entry."
-        raise ServiceValidationError(msg)
+    msg = "Selected device is not linked to a loaded entry."
+    raise ServiceValidationError(msg)
 
+
+def _resolve_entry_target(
+    hass: HomeAssistant,
+    call: ServiceCall,
+) -> KebaRestIntegrationConfigEntry:
+    """
+    Resolve any device of this integration to its config entry.
+
+    Used by station-wide actions, which accept the KEBA System device as well
+    as any wallbox device of the same entry.
+    """
+    entry, _device_entry = _resolve_target(hass, call)
+    return entry
+
+
+def _resolve_device_target(
+    hass: HomeAssistant,
+    call: ServiceCall,
+) -> tuple[KebaRestIntegrationConfigEntry, str]:
+    """
+    Resolve selected device target to integration entry and wallbox serial.
+
+    The selected device must belong to this integration and expose a
+    `(DOMAIN, serial)` device identifier.
+    """
+    target_entry, device_entry = _resolve_target(hass, call)
     serial_candidates = [
         value
         for (identifier_domain, value) in device_entry.identifiers
@@ -93,6 +114,53 @@ def _resolve_device_target(
         raise ServiceValidationError(msg)
 
     return target_entry, str(serial_candidates[0])
+
+
+def _boost_duration_seconds(call: ServiceCall) -> int:
+    """Return the requested boost duration in whole seconds (> 0)."""
+    raw = call.data.get("duration")
+    try:
+        duration = cv.time_period(raw) if raw is not None else None
+    except vol.Invalid:
+        duration = None
+    seconds = int(duration.total_seconds()) if duration is not None else 0
+    if seconds <= 0:
+        msg = "Please enter a boost duration greater than zero."
+        raise ServiceValidationError(msg)
+    return seconds
+
+
+async def _refresh_after_action(
+    entry: KebaRestIntegrationConfigEntry, action: str
+) -> None:
+    """Refresh wallbox data after an action and report a failed refresh."""
+    await entry.runtime_data.coordinator.async_request_refresh()
+    if not entry.runtime_data.coordinator.last_update_success:
+        msg = f"Unable to refresh wallbox data after {action}."
+        raise HomeAssistantError(msg)
+
+
+async def _handle_start_boost(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Handle start_boost: POST /v2/configs/lmgmt/boost."""
+    entry = _resolve_entry_target(hass, call)
+    seconds = _boost_duration_seconds(call)
+    try:
+        await entry.runtime_data.client.async_start_boost(seconds)
+    except KebaRestIntegrationApiClientError as exc:
+        msg = f"Unable to start the boost: {exc}"
+        raise HomeAssistantError(msg) from exc
+    await _refresh_after_action(entry, "starting the boost")
+
+
+async def _handle_stop_boost(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Handle stop_boost: DELETE /v2/configs/lmgmt/boost."""
+    entry = _resolve_entry_target(hass, call)
+    try:
+        await entry.runtime_data.client.async_stop_boost()
+    except KebaRestIntegrationApiClientError as exc:
+        msg = f"Unable to stop the boost: {exc}"
+        raise HomeAssistantError(msg) from exc
+    await _refresh_after_action(entry, "stopping the boost")
 
 
 async def _handle_fetch_data(hass: HomeAssistant, call: ServiceCall) -> None:
@@ -146,10 +214,18 @@ def _build_service_handlers(
     async def _stop_charging_handler(call: ServiceCall) -> None:
         await _handle_stop_charging(hass, call)
 
+    async def _start_boost_handler(call: ServiceCall) -> None:
+        await _handle_start_boost(hass, call)
+
+    async def _stop_boost_handler(call: ServiceCall) -> None:
+        await _handle_stop_boost(hass, call)
+
     return {
         SERVICE_FETCH_DATA: _fetch_data_handler,
         SERVICE_START_CHARGING: _start_charging_handler,
         SERVICE_STOP_CHARGING: _stop_charging_handler,
+        SERVICE_START_BOOST: _start_boost_handler,
+        SERVICE_STOP_BOOST: _stop_boost_handler,
     }
 
 

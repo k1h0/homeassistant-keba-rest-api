@@ -75,6 +75,9 @@ async def test_refresh_requires_token_and_access() -> None:
         ("async_get_update_request_status", ()),
         ("async_get_update_log", (50,)),
         ("async_get_latest_session", ("123456",)),
+        ("async_get_pv_status", ()),
+        ("async_start_boost", (600,)),
+        ("async_stop_boost", ()),
     ],
 )
 async def test_endpoint_methods(method: str, args: tuple) -> None:
@@ -82,7 +85,9 @@ async def test_endpoint_methods(method: str, args: tuple) -> None:
     client, _session = make_client()
     client._api_wrapper = AsyncMock(return_value="OK")
     result = await getattr(client, method)(*args)
-    expected = None if method == "async_get_latest_session" else "OK"
+    expected = (
+        None if method in ("async_get_latest_session", "async_get_pv_status") else "OK"
+    )
     assert result == expected
     assert client._api_wrapper.await_count == 1
 
@@ -354,3 +359,51 @@ async def test_get_latest_session_empty_or_invalid(payload) -> None:
     client, _session = make_client()
     client._api_wrapper = AsyncMock(return_value=payload)
     assert await client.async_get_latest_session("123456") is None
+
+
+async def test_start_boost_payload() -> None:
+    """Test boost start/stop use the documented method, path and body."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
+    await client.async_start_boost(600)
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "post"
+    assert kwargs["url"] == "https://wallbox.example/v2/configs/lmgmt/boost"
+    assert kwargs["data"] == {"duration": 600}
+    await client.async_stop_boost()
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "delete"
+    assert kwargs["url"] == "https://wallbox.example/v2/configs/lmgmt/boost"
+    assert "data" not in kwargs
+
+
+@pytest.mark.parametrize("status", ["REJECTED", "NOT_FOUND", "FAILED"])
+@pytest.mark.parametrize("method", ["async_start_boost", "async_stop_boost"])
+async def test_boost_rejected_raises(method, status) -> None:
+    """Test a not accepted response message is raised as an API error."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        return_value={"acceptStatus": status, "msg": "PV disabled"}
+    )
+    args = (600,) if method == "async_start_boost" else ()
+    with pytest.raises(KebaRestIntegrationApiClientError, match="PV disabled"):
+        await getattr(client, method)(*args)
+
+
+async def test_get_pv_status() -> None:
+    """Test the PV status endpoint path and payload pass-through."""
+    client, _session = make_client()
+    payload = {"pvStatus": "PV_NONE"}
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_pv_status() == payload
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    assert kwargs["url"] == "https://wallbox.example/v2/configs/lmgmt/pvstatus"
+
+
+@pytest.mark.parametrize("payload", [None, "x", [1]])
+async def test_get_pv_status_invalid(payload) -> None:
+    """Test non-dict PV payloads are ignored."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_pv_status() is None

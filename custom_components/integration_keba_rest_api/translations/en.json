@@ -80,6 +80,30 @@
                     "description": "The wallbox to stop charging."
                 }
             }
+        },
+        "start_boost": {
+            "name": "Start boost",
+            "description": "Charge at full power for the given duration, bypassing PV optimization. Applies to the whole charging station.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The KEBA System device or any wallbox of the charging station."
+                },
+                "duration": {
+                    "name": "Duration",
+                    "description": "How long to boost."
+                }
+            }
+        },
+        "stop_boost": {
+            "name": "Stop boost",
+            "description": "Cancel a running boost. Applies to the whole charging station.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The KEBA System device or any wallbox of the charging station."
+                }
+            }
         }
     },
     "entity": {
@@ -92,6 +116,9 @@
             },
             "stop_charging": {
                 "name": "Stop charging"
+            },
+            "stop_boost": {
+                "name": "Stop boost"
             }
         },
         "sensor": {
@@ -182,6 +209,19 @@
             },
             "session_total_price": {
                 "name": "Session cost"
+            },
+            "pv_status": {
+                "name": "PV charging status",
+                "state": {
+                    "none": "Inactive",
+                    "pre_charging": "Pre-charging",
+                    "optimizing": "Optimizing",
+                    "x1_active": "X1 boost active",
+                    "boost": "Boost active"
+                }
+            },
+            "pv_time_left": {
+                "name": "PV time left"
             }
         },
         "binary_sensor": {

@@ -80,6 +80,30 @@
                     "description": "Die Wallbox, an der der Ladevorgang gestoppt wird."
                 }
             }
+        },
+        "start_boost": {
+            "name": "Boost starten",
+            "description": "Lädt für die angegebene Dauer mit voller Leistung und umgeht die PV-Optimierung. Gilt für die gesamte Ladestation.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Gerät KEBA System oder eine beliebige Wallbox der Ladestation."
+                },
+                "duration": {
+                    "name": "Dauer",
+                    "description": "Wie lange geboostet wird."
+                }
+            }
+        },
+        "stop_boost": {
+            "name": "Boost beenden",
+            "description": "Beendet einen laufenden Boost. Gilt für die gesamte Ladestation.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Gerät KEBA System oder eine beliebige Wallbox der Ladestation."
+                }
+            }
         }
     },
     "entity": {
@@ -92,6 +116,9 @@
             },
             "stop_charging": {
                 "name": "Ladevorgang stoppen"
+            },
+            "stop_boost": {
+                "name": "Boost beenden"
             }
         },
         "sensor": {
@@ -197,6 +224,19 @@
             },
             "session_total_price": {
                 "name": "Kosten Ladesitzung"
+            },
+            "pv_status": {
+                "name": "PV-Ladestatus",
+                "state": {
+                    "none": "Inaktiv",
+                    "pre_charging": "Vorladen",
+                    "optimizing": "Optimiert",
+                    "x1_active": "X1-Boost aktiv",
+                    "boost": "Boost aktiv"
+                }
+            },
+            "pv_time_left": {
+                "name": "PV-Restzeit"
             }
         },
         "binary_sensor": {
