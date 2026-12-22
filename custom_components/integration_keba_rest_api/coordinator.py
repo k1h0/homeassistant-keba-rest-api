@@ -34,6 +34,7 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
     config_entry: KebaRestIntegrationConfigEntry
     # System-wide PV status; kept outside `data`, which maps serial -> wallbox.
     pv_status: dict | None = None
+    max_current_profile: dict | None = None
 
     async def _async_update_data(self) -> dict:
         """Return mapping serial -> wallbox payload dict."""
@@ -76,8 +77,12 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
                     serial,
                 )
         self.pv_status = await self._async_get_pv_status()
+        self.max_current_profile = await self._async_get_max_current_profile()
         self.logger.debug(
-            "Received updated values. data: %s, pv_status: %s", data, self.pv_status
+            "Received updated values. data: %s, pv_status: %s, max_current_profile: %s",
+            data,
+            self.pv_status,
+            self.max_current_profile,
         )
 
         # Persist the refresh token if it changed (e.g. after an automatic re-login)
@@ -96,6 +101,15 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
             return await self.config_entry.runtime_data.client.async_get_pv_status()
         except KebaRestIntegrationApiClientError as exc:
             self.logger.debug("Error fetching PV status: %s", exc)
+            return None
+
+    async def _async_get_max_current_profile(self) -> dict | None:
+        """Return the station max current profile, or None if there is none."""
+        client = self.config_entry.runtime_data.client
+        try:
+            return await client.async_get_max_current_profile()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Error fetching max current profile: %s", exc)
             return None
 
     async def _async_get_latest_session(self, serial: str) -> dict | None:

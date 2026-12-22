@@ -500,3 +500,24 @@ async def test_charging_actions_rejected_raise(method, args) -> None:
     )
     with pytest.raises(KebaRestIntegrationApiClientError, match="Charging in"):
         await getattr(client, method)(*args)
+
+
+async def test_get_max_current_profile() -> None:
+    """Test the station max current profile path and payload pass-through."""
+    client, _session = make_client()
+    payload = {"name": "CPMP0", "items": []}
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_max_current_profile() == payload
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    assert kwargs["url"] == (
+        "https://wallbox.example/v2/profiles/chargepointmaxprofilezero"
+    )
+
+
+@pytest.mark.parametrize("payload", [None, "x", [1]])
+async def test_get_max_current_profile_invalid(payload) -> None:
+    """Test a non-dict profile payload yields None."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_max_current_profile() is None

@@ -378,3 +378,42 @@ async def test_wallbox_coordinator_pv_status_error(hass, mock_config_entry, mock
     data = await coordinator._async_update_data()
     assert "123456" in data
     assert coordinator.pv_status is None
+
+
+async def test_wallbox_coordinator_max_current_profile(
+    hass, mock_config_entry, mock_api
+):
+    """Test the max current profile is stored next to the wallbox data."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert coordinator.max_current_profile is None
+    data = await coordinator._async_update_data()
+    assert set(data) == {"123456"}
+    assert coordinator.max_current_profile["items"][0]["maxCurrentOffered"] == 16000
+
+
+async def test_wallbox_coordinator_max_current_profile_error(
+    hass, mock_config_entry, mock_api
+):
+    """Test a missing profile (404) does not fail the wallbox update."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    await coordinator._async_update_data()
+    mock_api.async_get_max_current_profile.side_effect = (
+        KebaRestIntegrationApiClientError("404")
+    )
+    data = await coordinator._async_update_data()
+    assert "123456" in data
+    assert coordinator.max_current_profile is None

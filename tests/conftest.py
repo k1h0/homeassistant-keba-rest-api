@@ -104,6 +104,30 @@ def mock_api(wallbox_detail: dict, session_detail: dict) -> MagicMock:
     client.async_get_pv_status = AsyncMock(
         return_value={"pvStatus": "PV_BOOST", "timeLeftSec": 900}
     )
+    client.async_get_max_current_profile = AsyncMock(
+        return_value={
+            "name": "CPMP0",
+            "profilePurpose": "CHARGE_POINT_MAX_PROFILE",
+            "socketNumber": 0,
+            "stackLevel": 0,
+            "items": [
+                {
+                    "startTime": "00:00:00",
+                    "stopTime": "24:00:00",
+                    "maxCurrentOffered": 16000,
+                    "daysOfWeek": [
+                        "MONDAY",
+                        "TUESDAY",
+                        "WEDNESDAY",
+                        "THURSDAY",
+                        "FRIDAY",
+                        "SATURDAY",
+                        "SUNDAY",
+                    ],
+                }
+            ],
+        }
+    )
     client.async_start_boost = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
     client.async_stop_boost = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
     client.async_get_api_version = AsyncMock(return_value="2.5.0")

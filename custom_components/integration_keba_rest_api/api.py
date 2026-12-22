@@ -158,6 +158,20 @@ class KebaRestIntegrationApiClient:
         )
         return resp if isinstance(resp, dict) else None
 
+    async def async_get_max_current_profile(self) -> dict | None:
+        """
+        Get the station-wide ChargePointMaxProfile with stack level 0.
+
+        API: GET /v2/profiles/chargepointmaxprofilezero
+        Contract: docs/keba-rest-api/openapi_pretty.json (v2Profile; 404 if
+        no such profile exists). maxCurrentOffered of each item is in mA.
+        """
+        resp = await self._api_wrapper(
+            method="get",
+            url=self._url + "/v2/profiles/chargepointmaxprofilezero",
+        )
+        return resp if isinstance(resp, dict) else None
+
     async def async_start_boost(self, duration: int) -> Any:
         """
         Boost the charging session for the given number of seconds.
