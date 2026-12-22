@@ -75,6 +75,12 @@ def _raise_if_not_accepted(resp: Any) -> None:
         raise KebaRestIntegrationApiClientError(msg)
 
 
+def _is_http_status(exc: Exception, status: HTTPStatus) -> bool:
+    """Return True if a communication error was caused by the given HTTP status."""
+    cause = exc.__cause__
+    return isinstance(cause, aiohttp.ClientResponseError) and cause.status == status
+
+
 class KebaRestIntegrationApiClient:
     """Sample API Client with JWT support for login and refresh."""
 
@@ -182,12 +188,18 @@ class KebaRestIntegrationApiClient:
 
         API: GET /v2/profiles/chargepointmaxprofilezero
         Contract: docs/keba-rest-api/openapi_pretty.json (v2Profile; 404 if
-        no such profile exists). maxCurrentOffered of each item is in mA.
+        no such profile exists, returned as None). maxCurrentOffered of each
+        item is in mA.
         """
-        resp = await self._api_wrapper(
-            method="get",
-            url=self._url + "/v2/profiles/chargepointmaxprofilezero",
-        )
+        try:
+            resp = await self._api_wrapper(
+                method="get",
+                url=self._url + "/v2/profiles/chargepointmaxprofilezero",
+            )
+        except KebaRestIntegrationApiClientCommunicationError as exc:
+            if _is_http_status(exc, HTTPStatus.NOT_FOUND):
+                return None
+            raise
         return resp if isinstance(resp, dict) else None
 
     async def async_set_max_current(self, current_a: int) -> Any:
@@ -346,11 +358,7 @@ class KebaRestIntegrationApiClient:
         try:
             resp = await self._api_wrapper(method="post", url=url, data={})
         except KebaRestIntegrationApiClientCommunicationError as exc:
-            cause = exc.__cause__
-            if (
-                isinstance(cause, aiohttp.ClientResponseError)
-                and cause.status == HTTPStatus.METHOD_NOT_ALLOWED
-            ):
+            if _is_http_status(exc, HTTPStatus.METHOD_NOT_ALLOWED):
                 msg = "Phase switching is not supported by this wallbox."
                 raise KebaRestIntegrationApiClientError(msg) from exc
             raise

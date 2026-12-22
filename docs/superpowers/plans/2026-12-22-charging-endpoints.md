@@ -394,6 +394,7 @@ Entscheidungen (mit dem Nutzer abgestimmt):
   - Der OCPP-Status ist `ONLINE`: Die Station hat ein verbundenes OCPP-Backend. **Setzen und Aufheben sind deshalb gesperrt**, wie vorgesehen.
   - Die OCPP-Sensoren zeigen Backend eingerichtet `on`, verbunden `on`, Status `online`, einen aktuellen Heartbeat und Version `OCPP_16_JSON`. Die Adresse ist gesetzt.
   - Die API liefert den Port und das Sicherheitsprofil als Strings (`"0"`). Die Integration verarbeitet beides.
+- [x] Nacharbeit: `404` von `chargepointmaxprofilezero` bedeutet „kein Profil“ und erzeugt keine Fehlermeldung mehr im Debug-Log bei jedem Poll. Andere HTTP-Fehler werden weiter gemeldet. Tests: `test_get_max_current_profile_not_found`, `test_get_max_current_profile_other_http_error`.
 
 ### Task 4.3: OCPP-Sensoren (Nutzerwunsch)
 

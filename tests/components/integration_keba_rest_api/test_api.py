@@ -636,3 +636,26 @@ async def test_get_ocpp_config_invalid(payload) -> None:
     client, _session = make_client()
     client._api_wrapper = AsyncMock(return_value=payload)
     assert await client.async_get_ocpp_config() == {}
+
+
+async def test_get_max_current_profile_not_found() -> None:
+    """Test HTTP 404 means no profile exists and yields None without error."""
+    client, session = make_client()
+    response = MagicMock(status=404)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=404
+    )
+    session.request = AsyncMock(return_value=response)
+    assert await client.async_get_max_current_profile() is None
+
+
+async def test_get_max_current_profile_other_http_error() -> None:
+    """Test other HTTP errors of the profile query are still raised."""
+    client, session = make_client()
+    response = MagicMock(status=500)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=500
+    )
+    session.request = AsyncMock(return_value=response)
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client.async_get_max_current_profile()
