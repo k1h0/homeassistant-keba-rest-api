@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import socket
 import ssl
 from http import HTTPStatus
@@ -277,6 +278,49 @@ class KebaRestIntegrationApiClient:
             for pair in configs
             if isinstance(pair, dict) and pair.get("key") in _OCPP_CONFIG_KEYS
         }
+
+    async def async_get_price(self) -> float | None:
+        """
+        Get the configured price per kWh (without currency).
+
+        API: GET /v2/configs/system/price
+        Contract: docs/keba-rest-api/openapi_pretty.json (plain number such as
+        0.234, no documented 2xx schema; 400 V2ResponseMessage)
+        """
+        resp = await self._api_wrapper(
+            method="get",
+            url=self._url + "/v2/configs/system/price",
+        )
+        if isinstance(resp, bool):
+            return None
+        if isinstance(resp, (int, float)):
+            price = float(resp)
+        elif isinstance(resp, str):
+            try:
+                price = float(resp.strip())
+            except ValueError:
+                return None
+        else:
+            return None
+        return price if math.isfinite(price) else None
+
+    async def async_set_availability(
+        self, serial_number: str, *, available: bool
+    ) -> Any:
+        """
+        Make a wallbox available or put it out of order.
+
+        API: POST /v2/wallboxes/{serialNumber}/change-availability
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2AvailabilityState
+        body {"available": bool}; V2ResponseMessage)
+        """
+        resp = await self._api_wrapper(
+            method="post",
+            url=self._url + "/v2/wallboxes/" + serial_number + "/change-availability",
+            data={"available": available},
+        )
+        _raise_if_not_accepted(resp)
+        return resp
 
     async def async_start_boost(self, duration: int) -> Any:
         """

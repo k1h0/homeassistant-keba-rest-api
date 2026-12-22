@@ -351,7 +351,11 @@ async def async_setup_entry(
 
     # Create sensors per wallbox serial using typed descriptions
     entities: list[
-        WallboxSensor | KebaSystemInfoSensor | KebaPvSensor | KebaOcppSensor
+        WallboxSensor
+        | KebaSystemInfoSensor
+        | KebaPvSensor
+        | KebaOcppSensor
+        | KebaPriceSensor
     ] = [
         WallboxSensor(
             coordinator,
@@ -364,6 +368,7 @@ async def async_setup_entry(
     ]
     entities.extend(KebaPvSensor(coordinator, key) for key in PV_SENSOR_DEFINITIONS)
     entities.extend(KebaOcppSensor(coordinator, key) for key in OCPP_SENSOR_DEFINITIONS)
+    entities.append(KebaPriceSensor(coordinator))
     update_coordinator = entry.runtime_data.update_coordinator
     if update_coordinator is not None:
         entities.extend(
@@ -723,6 +728,27 @@ class KebaOcppSensor(KebaRestIntegrationEntity, SensorEntity):
         if self.key == "ocpp_security_profile":
             return _whole_number(config.get("ocpp_security_profile"))
         return _text(config.get(self.key))
+
+
+class KebaPriceSensor(KebaRestIntegrationEntity, SensorEntity):
+    """Configured price per kWh on the KEBA System device."""
+
+    _attr_translation_key = "price_per_kwh"
+    _attr_icon = "mdi:cash"
+    _attr_suggested_display_precision = 3
+
+    def __init__(self, coordinator: KebaDataUpdateCoordinator) -> None:
+        """Initialize the price sensor; the API reports no currency."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_price_per_kwh"
+        self._attr_native_unit_of_measurement = (
+            f"{coordinator.hass.config.currency}/{UnitOfEnergy.KILO_WATT_HOUR}"
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the price per kWh."""
+        return self.coordinator.price_per_kwh
 
 
 class KebaSystemInfoSensor(CoordinatorEntity[KebaUpdateCoordinator], SensorEntity):

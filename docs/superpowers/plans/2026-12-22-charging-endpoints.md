@@ -426,7 +426,45 @@ Entitäten am Gerät KEBA System, alle mit `EntityCategory.DIAGNOSTIC`:
 - [x] Debug-Log des Coordinators um den OCPP-Status und die OCPP-Konfiguration ergänzen
 - [x] Commit `feat: add OCPP backend sensors`
 
-## Schritt 5 (Skizze, optional): Preis und Verfügbarkeit
+## Schritt 5: Preis und Verfügbarkeit
 
-- `GET /v2/configs/system/price` wird ein Sensor für den Preis pro kWh.
-- `POST /v2/wallboxes/{sn}/change-availability` mit Body `{"available": bool}` wird ein Switch.
+Ergebnis der Schema-Prüfung:
+
+| Operation | Vertrag | Verwendung |
+|---|---|---|
+| `GET /v2/configs/system/price` | Erfolg: bloße Zahl (Beispiel `0.234`), kein 2xx-Schema dokumentiert; `400`: `V2ResponseMessage` | Abfrage bei jedem Poll des Wallbox-Coordinators |
+| `POST /v2/wallboxes/{sn}/change-availability` | Body `V2AvailabilityState` `{"available": bool}`; `200`/`400`/`500`: `V2ResponseMessage` | Schalter „Verfügbar“ je Wallbox |
+
+- Der Preis hat keine Währung. Die Einheit ist `<Währung von HA>/kWh`, wie bei den Sitzungskosten.
+- Den Zustand der Verfügbarkeit liefert `state` der Wallbox: `UNAVAILABLE` heißt laut API „OUT OF ORDER as a result of change availability“. Jeder andere Text heißt verfügbar, ein fehlender Zustand unbekannt.
+- Das Beispiel der API sendet `"true"` als String, das Schema verlangt `boolean`. Gesendet wird `boolean`.
+
+Entscheidung (mit dem Nutzer abgestimmt): **OCPP hat auch hier Vorrang.** Schalten wird ohne Request mit `HomeAssistantError` abgelehnt, wenn der OCPP-Status nicht `STOPPED` ist oder unbekannt ist. Dafür wird die OCPP-Regel aus `write_block_reason` als `ocpp_block_reason(ocpp_status)` herausgelöst und von beiden genutzt.
+
+### Review Focus (Schritt 5)
+
+1. **Kein Preis eingestellt** (`400`) oder ein nicht numerischer Body. Erwartet wird `None` ohne `UpdateFailed`. Tests: `test_get_price`, `test_wallbox_coordinator_price`.
+2. **Preis als Text** (`"0.234"`), weil kein Schema dokumentiert ist. Erwartet wird `0.234`. Test: `test_get_price`.
+3. **OCPP-Backend eingerichtet oder Status unbekannt.** Erwartet wird, dass kein Request gesendet wird. Test: `test_availability_switch_blocked`.
+4. **Wechsel wird abgelehnt** (`REJECTED`, z. B. während einer Ladesitzung). Erwartet wird ein `HomeAssistantError`. Test: `test_availability_switch_api_error`.
+5. **Neue Wallbox im Betrieb.** Erwartet wird, dass der Schalter dynamisch hinzukommt. Test: `test_availability_switch_setup`.
+
+### Task 5.1: API, Coordinator, Preissensor und Schalter
+
+**Files:** `api.py`, `coordinator.py`, `current_limit.py`, `sensor.py`, neu `switch.py`, `__init__.py` (`Platform.SWITCH`), `strings.json`, `translations/*.json`, Tests, README, `integration_mapping.md`, `quality_scale.yaml`
+
+**Interfaces:**
+- `async_get_price() -> float | None`; `bool` gilt nicht als Zahl
+- `async_set_availability(serial_number: str, *, available: bool) -> Any`
+- `KebaDataUpdateCoordinator.price_per_kwh: float | None`
+- `ocpp_block_reason(ocpp_status: str | None) -> str | None` in `current_limit.py`
+- `KebaPriceSensor(coordinator)`, `translation_key` `price_per_kwh`, unique ID `{entry_id}_price_per_kwh`
+- `KebaAvailabilitySwitch(coordinator, serial)`, `translation_key` `available`, unique ID `wallbox_{sn}_availability`
+
+- [x] Failing Tests → FAIL prüfen → implementieren → PASS prüfen
+- [x] Vollständige Checks und Doku
+- [x] Commit `feat: add price sensor and availability switch`
+- [x] Live-Prüfung mit `./scripts/develop`, nur mitlesen. **Nicht geschaltet.** Ergebnis:
+  - `GET /v2/configs/system/price` liefert ohne eingestellten Preis `0` statt `400`. Der Sensor zeigt deshalb `0.0`, README und Mapping sind angepasst.
+  - Der Schalter „Verfügbar“ wird angelegt und zeigt `on` (Zustand `IDLE`). Wegen des OCPP-Backends (`ONLINE`) ist Schalten gesperrt.
+  - Keine Fehler im Log.

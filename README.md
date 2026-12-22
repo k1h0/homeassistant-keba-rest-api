@@ -89,6 +89,10 @@ Without a limit, the number shows *unknown*. The station may still offer less
 current, for example because of its load management; the **Offered current**
 sensor shows what each wallbox actually gets.
 
+The **Price per kWh** sensor shows the price configured on the charging
+station, in the currency configured in Home Assistant. Without a configured price the
+station reports 0, so the sensor shows 0.
+
 Diagnostic entities on the **KEBA System** device show the OCPP backend:
 **OCPP backend configured**, **OCPP backend connected**, **OCPP status**
 (*Online*, *Offline*, *Connecting* or *Stopped*), **Last OCPP heartbeat**,
@@ -122,6 +126,10 @@ Each wallbox device provides:
   are empty and the cost is an estimate. The cost uses the currency configured
   in Home Assistant, because the wallbox only reports a number.
 - An **Unlock cable** button that releases the charging cable.
+- An **Available** switch. Turning it off puts the wallbox out of order, so it
+  does not charge, until it is turned on again. Like the current limit, it
+  cannot be switched while an OCPP backend is configured or the OCPP status is
+  unknown.
 - Binary sensors for **Vehicle plugged in**, **Charging session active**, and
   **Reserved**, plus the diagnostic binary sensors **Authorization required**
   and **Cable permanently locked**.

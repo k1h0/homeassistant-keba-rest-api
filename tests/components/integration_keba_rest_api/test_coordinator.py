@@ -450,3 +450,22 @@ async def test_wallbox_coordinator_ocpp(hass, mock_config_entry, mock_api):
     assert coordinator.ocpp_status is None
     assert coordinator.ocpp_host_status is None
     assert coordinator.ocpp_config is None
+
+
+async def test_wallbox_coordinator_price(hass, mock_config_entry, mock_api):
+    """Test the price is stored and reset to None when not configured."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert coordinator.price_per_kwh is None
+    await coordinator._async_update_data()
+    assert coordinator.price_per_kwh == 0.234
+    mock_api.async_get_price.side_effect = KebaRestIntegrationApiClientError("400")
+    data = await coordinator._async_update_data()
+    assert "123456" in data
+    assert coordinator.price_per_kwh is None

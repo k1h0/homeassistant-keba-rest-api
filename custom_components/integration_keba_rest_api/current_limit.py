@@ -92,6 +92,21 @@ def _is_single_all_day(profile: dict) -> bool:
     )
 
 
+def ocpp_block_reason(ocpp_status: str | None) -> str | None:
+    """Return why an OCPP backend blocks local changes, or None if it does not."""
+    if ocpp_status is None:
+        return (
+            "The OCPP status of the charging station is unknown, so this setting "
+            "is left unchanged."
+        )
+    if ocpp_status != OCPP_STOPPED:
+        return (
+            f"An OCPP backend manages the charging station (status {ocpp_status}), "
+            "so this setting is left to it."
+        )
+    return None
+
+
 def write_block_reason(profile: dict | None, ocpp_status: str | None) -> str | None:
     """
     Return why the limit must not be written, or None if writing is allowed.
@@ -100,16 +115,9 @@ def write_block_reason(profile: dict | None, ocpp_status: str | None) -> str | N
     the profile was created by an OCPP backend (ocppId), and when the profile
     has a time schedule that a single all-day limit would overwrite.
     """
-    if ocpp_status is None:
-        return (
-            "The OCPP status of the charging station is unknown, so the current "
-            "limit is left unchanged."
-        )
-    if ocpp_status != OCPP_STOPPED:
-        return (
-            f"An OCPP backend manages the charging station (status {ocpp_status}), "
-            "so the current limit is left to it."
-        )
+    reason = ocpp_block_reason(ocpp_status)
+    if reason is not None:
+        return reason
     if profile is None:
         return None
     if profile.get("ocppId"):
