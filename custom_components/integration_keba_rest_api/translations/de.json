@@ -109,6 +109,46 @@
             },
             "api_changelog": {
                 "name": "REST-API-Änderungsprotokoll"
+            },
+            "error_code": {
+                "name": "Fehlercode",
+                "state": {
+                    "no_error": "Kein Fehler",
+                    "temperature_derating": "Temperaturbedingte Leistungsreduzierung",
+                    "power_control": "Leistungssteuerung",
+                    "iso_communication_not_working": "ISO-15118-Kommunikation gestört",
+                    "plug_lost": "Stecker verloren",
+                    "plug_undefined": "Stecker undefiniert",
+                    "overheat": "Überhitzung",
+                    "lock_failed": "Verriegelung fehlgeschlagen",
+                    "ohmic_load": "Ohmsche Last",
+                    "power_mismatch": "Leistungsabweichung",
+                    "ibn_mode": "Inbetriebnahmemodus",
+                    "shortcircuit": "Kurzschluss",
+                    "configuration_error": "Konfigurationsfehler",
+                    "hardware_fault": "Hardwarefehler",
+                    "voltage_out_of_range": "Spannung außerhalb des Bereichs",
+                    "overload": "Überlast",
+                    "pilot_nok": "Pilotsignal fehlerhaft",
+                    "rcd": "Fehlerstromschutz ausgelöst",
+                    "metering_malfunction": "Zählerstörung",
+                    "contactor_fb_nok": "Schützrückmeldung fehlerhaft",
+                    "missin_cfg": "Fehlende Konfiguration",
+                    "watchdog_triggered": "Watchdog ausgelöst",
+                    "temperature_threshold": "Temperaturschwelle erreicht",
+                    "wrong_contactor_switching": "Fehlerhafte Schützschaltung",
+                    "fsm_state_change_failure": "Zustandswechsel fehlgeschlagen",
+                    "unknown_state": "Unbekannter Zustand"
+                }
+            },
+            "line_current": {
+                "name": "Strom {line}"
+            },
+            "line_voltage": {
+                "name": "Spannung {line}"
+            },
+            "power_factor": {
+                "name": "Leistungsfaktor"
             }
         }
     }

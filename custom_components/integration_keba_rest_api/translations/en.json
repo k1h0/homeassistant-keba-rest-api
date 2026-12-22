@@ -93,6 +93,48 @@
             "stop_charging": {
                 "name": "Stop charging"
             }
+        },
+        "sensor": {
+            "error_code": {
+                "name": "Error code",
+                "state": {
+                    "no_error": "No error",
+                    "temperature_derating": "Temperature derating",
+                    "power_control": "Power control",
+                    "iso_communication_not_working": "ISO 15118 communication not working",
+                    "plug_lost": "Plug lost",
+                    "plug_undefined": "Plug undefined",
+                    "overheat": "Overheat",
+                    "lock_failed": "Lock failed",
+                    "ohmic_load": "Ohmic load",
+                    "power_mismatch": "Power mismatch",
+                    "ibn_mode": "Commissioning mode",
+                    "shortcircuit": "Short circuit",
+                    "configuration_error": "Configuration error",
+                    "hardware_fault": "Hardware fault",
+                    "voltage_out_of_range": "Voltage out of range",
+                    "overload": "Overload",
+                    "pilot_nok": "Pilot signal fault",
+                    "rcd": "Residual current device tripped",
+                    "metering_malfunction": "Metering malfunction",
+                    "contactor_fb_nok": "Contactor feedback fault",
+                    "missin_cfg": "Missing configuration",
+                    "watchdog_triggered": "Watchdog triggered",
+                    "temperature_threshold": "Temperature threshold reached",
+                    "wrong_contactor_switching": "Wrong contactor switching",
+                    "fsm_state_change_failure": "State change failure",
+                    "unknown_state": "Unknown state"
+                }
+            },
+            "line_current": {
+                "name": "Current {line}"
+            },
+            "line_voltage": {
+                "name": "Voltage {line}"
+            },
+            "power_factor": {
+                "name": "Power factor"
+            }
         }
     }
 }
