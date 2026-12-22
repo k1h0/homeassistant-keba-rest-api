@@ -95,7 +95,9 @@ The wallbox detail object is the primary source for entities.
 | `coordinator.pv_status.pvStatus` (from `GET /v2/configs/lmgmt/pvstatus`) | PV charging status enum sensor on the KEBA System device | Enum `PVStatus` without the `PV_` prefix; kept outside `data`, `None` if the query fails |
 | `coordinator.pv_status.timeLeftSec` | PV time left duration sensor on the KEBA System device | API unit is s |
 | `coordinator.max_current_profile.items[].maxCurrentOffered` (from `GET /v2/profiles/chargepointmaxprofilezero`) | Max charging current number on the KEBA System device | API unit is mA; shows the item valid now (weekday and `startTime`–`stopTime` in Home Assistant's time zone); `None` on `404` |
-| `coordinator.ocpp_status` (from `GET /v2/configs/ocpp/status`) | Not an entity; blocks current limit writes | Only `STOPPED` allows writes |
+| `coordinator.ocpp_host_status.status` (from `GET /v2/configs/ocpp/status`) | OCPP status enum sensor, OCPP backend configured and connected binary sensors on the KEBA System device | `ONLINE`/`OFFLINE`/`PENDING` mean a backend is configured; only `STOPPED` allows current limit writes |
+| `coordinator.ocpp_host_status.lastHearbeat` | Last OCPP heartbeat timestamp sensor | API unit is ms (field name is misspelled in the API); `0` means none |
+| `coordinator.ocpp_config` (from `GET /v2/configs/ocpp`) | OCPP version, backend address (`address:port`), charge point ID and security profile sensors | Only these keys are kept by the client; secrets such as `ocpp_central_system_authorization_key` and `ocpp_default_token_id` are dropped |
 
 The latest session is queried once per wallbox and poll with
 `GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE&orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<serialNumber>`.

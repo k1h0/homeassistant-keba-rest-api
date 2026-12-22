@@ -259,7 +259,7 @@ async def test_platform_setup_and_dynamic_entities(
     add_sensors = MagicMock()
     await async_setup_sensors(hass, mock_config_entry, add_sensors)
     entities = add_sensors.call_args.args[0]
-    assert len(entities) == 31
+    assert len(entities) == 37
     system_entities = [
         entity for entity in entities if isinstance(entity, KebaSystemInfoSensor)
     ]
@@ -272,7 +272,7 @@ async def test_platform_setup_and_dynamic_entities(
 
     add_binary = MagicMock()
     await async_setup_binary_sensors(hass, mock_config_entry, add_binary)
-    assert len(add_binary.call_args.args[0]) == 5
+    assert len(add_binary.call_args.args[0]) == 7
 
     add_buttons = MagicMock()
     await async_setup_buttons(hass, mock_config_entry, add_buttons)
@@ -285,6 +285,7 @@ async def test_platform_setup_and_dynamic_entities(
 
     assert add_sensors.call_count == 2
     assert add_binary.call_count == 2
+    assert len(add_binary.call_args.args[0]) == 5
     assert add_buttons.call_count == 2
     assert len(add_buttons.call_args.args[0]) == 4
 
@@ -305,7 +306,7 @@ async def test_sensor_setup_without_system_coordinator(
 
     await async_setup_sensors(hass, mock_config_entry, add_entities)
 
-    assert len(add_entities.call_args.args[0]) == 27
+    assert len(add_entities.call_args.args[0]) == 33
 
 
 async def test_update_platform_setup(hass, mock_config_entry) -> None:

@@ -132,13 +132,13 @@ rules:
     comment: "Evidence: sensor.py, binary_sensor.py, and button.py add listeners that compare serial sets and add entities for newly discovered wallboxes; test_platforms.py exercises this listener behavior."
   entity-category:
     status: todo
-    comment: "Evidence: system metadata, per-wallbox firmware sensors, and the authorization and permanent-lock binary sensors use the diagnostic category; remaining supporting entities still need review before this rule can be marked done."
+    comment: "Evidence: system metadata, per-wallbox firmware sensors, the authorization and permanent-lock binary sensors, and all OCPP backend entities use the diagnostic category; remaining supporting entities still need review before this rule can be marked done."
   entity-device-class:
     status: done
-    comment: "Evidence: sensor.py defines CURRENT/ENERGY/POWER/TEMPERATURE/VOLTAGE/POWER_FACTOR/ENUM/DURATION/TIMESTAMP/MONETARY, binary_sensor.py defines PLUG/POWER, update.py defines UpdateDeviceClass.FIRMWARE, and number.py defines NumberDeviceClass.CURRENT. The authorization, permanent-lock and reservation binary sensors have no fitting device class (LOCK has inverted semantics)."
+    comment: "Evidence: sensor.py defines CURRENT/ENERGY/POWER/TEMPERATURE/VOLTAGE/POWER_FACTOR/ENUM/DURATION/TIMESTAMP/MONETARY, binary_sensor.py defines PLUG/POWER, update.py defines UpdateDeviceClass.FIRMWARE, the OCPP connected binary sensor uses CONNECTIVITY, and number.py defines NumberDeviceClass.CURRENT. The authorization, permanent-lock and reservation binary sensors have no fitting device class (LOCK has inverted semantics)."
   entity-disabled-by-default:
     status: todo
-    comment: "Evidence: per-phase voltage and power factor sensors set entity_registry_enabled_default=False; the remaining entities still need review before this rule can be marked done."
+    comment: "Evidence: per-phase voltage, power factor, OCPP charge point ID and OCPP security profile sensors set entity_registry_enabled_default=False; the remaining entities still need review before this rule can be marked done."
   entity-translations:
     status: todo
     comment: "Evidence: system metadata and per-wallbox firmware sensors have translated names, and buttons and the current limit number use translation keys; existing wallbox sensors and binary sensors still use literal names."

@@ -45,6 +45,15 @@ def _verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
 
 _ACCEPTED = "ACCEPTED"
 _SUPPORTED_PHASE_COUNTS = (1, 3)
+_OCPP_CONFIG_KEYS = frozenset(
+    {
+        "ocpp_version",
+        "ocpp_charge_point_id",
+        "ocpp_central_system_address",
+        "ocpp_central_system_port",
+        "ocpp_security_profile",
+    }
+)
 _ALL_DAYS = [
     "MONDAY",
     "TUESDAY",
@@ -221,20 +230,41 @@ class KebaRestIntegrationApiClient:
         _raise_if_not_accepted(resp)
         return resp
 
-    async def async_get_ocpp_status(self) -> str | None:
+    async def async_get_ocpp_status(self) -> dict | None:
         """
         Get the status of the OCPP backend connection.
 
         API: GET /v2/configs/ocpp/status
         Contract: docs/keba-rest-api/openapi_pretty.json (V2HostStatus with
-        status ONLINE, OFFLINE, STOPPED or PENDING)
+        status ONLINE, OFFLINE, STOPPED or PENDING and lastHearbeat in ms)
         """
         resp = await self._api_wrapper(
             method="get",
             url=self._url + "/v2/configs/ocpp/status",
         )
-        status = resp.get("status") if isinstance(resp, dict) else None
-        return status if isinstance(status, str) else None
+        return resp if isinstance(resp, dict) else None
+
+    async def async_get_ocpp_config(self) -> dict[str, Any]:
+        """
+        Get the non-secret OCPP configuration values.
+
+        API: GET /v2/configs/ocpp
+        Contract: docs/keba-rest-api/openapi_pretty.json
+        (V2ConfigurationResponse). Only keys in _OCPP_CONFIG_KEYS are kept, so
+        secrets such as the authorization key never leave the client.
+        """
+        resp = await self._api_wrapper(
+            method="get",
+            url=self._url + "/v2/configs/ocpp",
+        )
+        configs = resp.get("configs") if isinstance(resp, dict) else None
+        if not isinstance(configs, list):
+            return {}
+        return {
+            pair["key"]: pair.get("value")
+            for pair in configs
+            if isinstance(pair, dict) and pair.get("key") in _OCPP_CONFIG_KEYS
+        }
 
     async def async_start_boost(self, duration: int) -> Any:
         """

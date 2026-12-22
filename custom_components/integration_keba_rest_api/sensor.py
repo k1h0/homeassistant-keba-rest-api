@@ -111,6 +111,45 @@ PV_STATUS_OPTIONS: list[str] = [
     "x1_active",
     "boost",
 ]
+OCPP_STATUS_OPTIONS = ["online", "offline", "stopped", "pending"]
+OCPP_SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
+    "ocpp_status": SensorEntityDescription(
+        key="ocpp_status",
+        translation_key="ocpp_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=OCPP_STATUS_OPTIONS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "ocpp_last_heartbeat": SensorEntityDescription(
+        key="ocpp_last_heartbeat",
+        translation_key="ocpp_last_heartbeat",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "ocpp_version": SensorEntityDescription(
+        key="ocpp_version",
+        translation_key="ocpp_version",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "ocpp_central_system": SensorEntityDescription(
+        key="ocpp_central_system",
+        translation_key="ocpp_central_system",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "ocpp_charge_point_id": SensorEntityDescription(
+        key="ocpp_charge_point_id",
+        translation_key="ocpp_charge_point_id",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    "ocpp_security_profile": SensorEntityDescription(
+        key="ocpp_security_profile",
+        translation_key="ocpp_security_profile",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+}
+
 PV_SENSOR_DEFINITIONS: dict[str, SensorEntityDescription] = {
     "pv_status": SensorEntityDescription(
         key="pv_status",
@@ -311,7 +350,9 @@ async def async_setup_entry(
     await coordinator.async_config_entry_first_refresh()
 
     # Create sensors per wallbox serial using typed descriptions
-    entities: list[WallboxSensor | KebaSystemInfoSensor | KebaPvSensor] = [
+    entities: list[
+        WallboxSensor | KebaSystemInfoSensor | KebaPvSensor | KebaOcppSensor
+    ] = [
         WallboxSensor(
             coordinator,
             serial,
@@ -322,6 +363,7 @@ async def async_setup_entry(
         for descr in _definitions_for(coordinator.data[serial])
     ]
     entities.extend(KebaPvSensor(coordinator, key) for key in PV_SENSOR_DEFINITIONS)
+    entities.extend(KebaOcppSensor(coordinator, key) for key in OCPP_SENSOR_DEFINITIONS)
     update_coordinator = entry.runtime_data.update_coordinator
     if update_coordinator is not None:
         entities.extend(
@@ -412,15 +454,36 @@ def _session_enum(wallbox: dict, field: str, options: list[str]) -> str | None:
     return option if option in options else None
 
 
-def _session_timestamp(wallbox: dict, field: str) -> datetime | None:
-    """Convert a session timestamp in milliseconds to an aware UTC datetime."""
-    seconds = _safe_mul(_session(wallbox).get(field), 0.001)
+def _ms_to_datetime(value: Any) -> datetime | None:
+    """Convert a timestamp in milliseconds to an aware UTC datetime."""
+    seconds = _safe_mul(value, 0.001)
     if seconds is None:
         return None
     try:
         return datetime.fromtimestamp(seconds, UTC)
     except (OverflowError, OSError, ValueError):
         return None
+
+
+def _session_timestamp(wallbox: dict, field: str) -> datetime | None:
+    """Convert a session timestamp in milliseconds to an aware UTC datetime."""
+    return _ms_to_datetime(_session(wallbox).get(field))
+
+
+def _text(value: Any) -> str | None:
+    """Return a non-empty string, or None."""
+    return value if isinstance(value, str) and value else None
+
+
+def _whole_number(value: Any) -> int | None:
+    """Return an int from an int or a digit string, or None (bool excluded)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.isdigit():
+        return int(value)
+    return None
 
 
 def _session_energy(wallbox: dict) -> float | None:
@@ -614,6 +677,52 @@ class KebaPvSensor(KebaRestIntegrationEntity, SensorEntity):
             return None
         option = value.lower().removeprefix("pv_")
         return option if option in PV_STATUS_OPTIONS else None
+
+
+class KebaOcppSensor(KebaRestIntegrationEntity, SensorEntity):
+    """OCPP backend status and non-secret configuration on the KEBA System."""
+
+    def __init__(self, coordinator: KebaDataUpdateCoordinator, key: str) -> None:
+        """Initialize an OCPP sensor for the given key."""
+        super().__init__(coordinator)
+        self.key = key
+        self.entity_description = OCPP_SENSOR_DEFINITIONS[key]
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{key}"
+
+    @property
+    def native_value(self) -> str | int | datetime | None:
+        """Return the value of this OCPP sensor."""
+        if self.key == "ocpp_status":
+            return self._status()
+        if self.key == "ocpp_last_heartbeat":
+            return self._last_heartbeat()
+        config = self.coordinator.ocpp_config
+        return self._config_value(config) if isinstance(config, dict) else None
+
+    def _status(self) -> str | None:
+        """Return the OCPP status as a lower-case option."""
+        status = self.coordinator.ocpp_status
+        option = status.lower() if isinstance(status, str) else None
+        return option if option in OCPP_STATUS_OPTIONS else None
+
+    def _last_heartbeat(self) -> datetime | None:
+        """Return the last heartbeat (ms) as a UTC datetime; 0 means none."""
+        host = self.coordinator.ocpp_host_status
+        heartbeat = host.get("lastHearbeat") if isinstance(host, dict) else None
+        heartbeat_ms = _whole_number(heartbeat)
+        return _ms_to_datetime(heartbeat_ms) if heartbeat_ms else None
+
+    def _config_value(self, config: dict) -> str | int | None:
+        """Return the value of an allowlisted OCPP config key."""
+        if self.key == "ocpp_central_system":
+            address = _text(config.get("ocpp_central_system_address"))
+            port = _whole_number(config.get("ocpp_central_system_port"))
+            if address is None or port is None:
+                return address
+            return f"{address}:{port}"
+        if self.key == "ocpp_security_profile":
+            return _whole_number(config.get("ocpp_security_profile"))
+        return _text(config.get(self.key))
 
 
 class KebaSystemInfoSensor(CoordinatorEntity[KebaUpdateCoordinator], SensorEntity):

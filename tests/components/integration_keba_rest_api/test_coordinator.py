@@ -419,8 +419,8 @@ async def test_wallbox_coordinator_max_current_profile_error(
     assert coordinator.max_current_profile is None
 
 
-async def test_wallbox_coordinator_ocpp_status(hass, mock_config_entry, mock_api):
-    """Test the OCPP status is stored and reset to None on errors."""
+async def test_wallbox_coordinator_ocpp(hass, mock_config_entry, mock_api):
+    """Test OCPP status and config are stored and reset to None on errors."""
     mock_config_entry.add_to_hass(hass)
     make_data(mock_config_entry, mock_api)
     coordinator = KebaDataUpdateCoordinator(
@@ -430,11 +430,23 @@ async def test_wallbox_coordinator_ocpp_status(hass, mock_config_entry, mock_api
         config_entry=mock_config_entry,
     )
     assert coordinator.ocpp_status is None
+    assert coordinator.ocpp_config is None
     await coordinator._async_update_data()
     assert coordinator.ocpp_status == "STOPPED"
+    assert coordinator.ocpp_host_status == {"status": "STOPPED", "lastHearbeat": 0}
+    assert coordinator.ocpp_config == {"ocpp_version": "OCPP_16_JSON"}
+
+    coordinator.ocpp_host_status = {"status": 1}
+    assert coordinator.ocpp_status is None
+
     mock_api.async_get_ocpp_status.side_effect = KebaRestIntegrationApiClientError(
+        "500"
+    )
+    mock_api.async_get_ocpp_config.side_effect = KebaRestIntegrationApiClientError(
         "500"
     )
     data = await coordinator._async_update_data()
     assert "123456" in data
     assert coordinator.ocpp_status is None
+    assert coordinator.ocpp_host_status is None
+    assert coordinator.ocpp_config is None

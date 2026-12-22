@@ -89,6 +89,14 @@ Without a limit, the number shows *unknown*. The station may still offer less
 current, for example because of its load management; the **Offered current**
 sensor shows what each wallbox actually gets.
 
+Diagnostic entities on the **KEBA System** device show the OCPP backend:
+**OCPP backend configured**, **OCPP backend connected**, **OCPP status**
+(*Online*, *Offline*, *Connecting* or *Stopped*), **Last OCPP heartbeat**,
+**OCPP version**, and **OCPP backend address**. **OCPP charge point ID** and
+**OCPP security profile** are disabled by default. Secrets of the OCPP
+configuration, such as the authorization key or the default token, are never
+read into Home Assistant.
+
 An external load management via OCPP always takes priority. The integration
 does not change or clear the limit, and reports why, if
 

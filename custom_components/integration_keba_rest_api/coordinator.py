@@ -35,7 +35,8 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
     # System-wide PV status; kept outside `data`, which maps serial -> wallbox.
     pv_status: dict | None = None
     max_current_profile: dict | None = None
-    ocpp_status: str | None = None
+    ocpp_host_status: dict | None = None
+    ocpp_config: dict | None = None
 
     async def _async_update_data(self) -> dict:
         """Return mapping serial -> wallbox payload dict."""
@@ -79,12 +80,16 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
                 )
         self.pv_status = await self._async_get_pv_status()
         self.max_current_profile = await self._async_get_max_current_profile()
-        self.ocpp_status = await self._async_get_ocpp_status()
+        self.ocpp_host_status = await self._async_get_ocpp_status()
+        self.ocpp_config = await self._async_get_ocpp_config()
         self.logger.debug(
-            "Received updated values. data: %s, pv_status: %s, max_current_profile: %s",
+            "Received updated values. data: %s, pv_status: %s, "
+            "max_current_profile: %s, ocpp_status: %s, ocpp_config: %s",
             data,
             self.pv_status,
             self.max_current_profile,
+            self.ocpp_host_status,
+            self.ocpp_config,
         )
 
         # Persist the refresh token if it changed (e.g. after an automatic re-login)
@@ -114,12 +119,27 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
             self.logger.debug("Error fetching max current profile: %s", exc)
             return None
 
-    async def _async_get_ocpp_status(self) -> str | None:
-        """Return the OCPP backend status, or None if it cannot be read."""
+    @property
+    def ocpp_status(self) -> str | None:
+        """Return the OCPP backend status (ONLINE, OFFLINE, STOPPED, PENDING)."""
+        host = self.ocpp_host_status
+        status = host.get("status") if isinstance(host, dict) else None
+        return status if isinstance(status, str) else None
+
+    async def _async_get_ocpp_status(self) -> dict | None:
+        """Return the OCPP host status, or None if it cannot be read."""
         try:
             return await self.config_entry.runtime_data.client.async_get_ocpp_status()
         except KebaRestIntegrationApiClientError as exc:
             self.logger.debug("Error fetching OCPP status: %s", exc)
+            return None
+
+    async def _async_get_ocpp_config(self) -> dict | None:
+        """Return the non-secret OCPP configuration, or None on errors."""
+        try:
+            return await self.config_entry.runtime_data.client.async_get_ocpp_config()
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Error fetching OCPP config: %s", exc)
             return None
 
     async def _async_get_latest_session(self, serial: str) -> dict | None:

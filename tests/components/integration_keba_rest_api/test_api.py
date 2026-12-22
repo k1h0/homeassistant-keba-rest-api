@@ -580,19 +580,59 @@ async def test_profile_writes_rejected_raise(method, args) -> None:
 @pytest.mark.parametrize(
     ("payload", "expected"),
     [
-        ({"status": "STOPPED", "lastHearbeat": 0}, "STOPPED"),
-        ({"status": "ONLINE"}, "ONLINE"),
-        ({"status": 1}, None),
-        ({}, None),
+        (
+            {"status": "STOPPED", "lastHearbeat": 0},
+            {"status": "STOPPED", "lastHearbeat": 0},
+        ),
+        ({"status": "ONLINE"}, {"status": "ONLINE"}),
         ("x", None),
         (None, None),
     ],
 )
 async def test_get_ocpp_status(payload, expected) -> None:
-    """Test the OCPP host status path and status extraction."""
+    """Test the OCPP host status path and payload pass-through."""
     client, _session = make_client()
     client._api_wrapper = AsyncMock(return_value=payload)
     assert await client.async_get_ocpp_status() == expected
     kwargs = client._api_wrapper.await_args.kwargs
     assert kwargs["method"] == "get"
     assert kwargs["url"] == "https://wallbox.example/v2/configs/ocpp/status"
+
+
+async def test_get_ocpp_config_allowlist() -> None:
+    """Test only non-secret OCPP config keys leave the client."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        return_value={
+            "configs": [
+                {"key": "ocpp_version", "value": "OCPP_16_JSON"},
+                {"key": "ocpp_charge_point_id", "value": "CP1"},
+                {"key": "ocpp_central_system_address", "value": "cs.example"},
+                {"key": "ocpp_central_system_port", "value": 443},
+                {"key": "ocpp_security_profile", "value": "2"},
+                {"key": "ocpp_central_system_authorization_key", "value": "s3cr3t"},
+                {"key": "ocpp_default_token_id", "value": "TOKEN"},
+                {"key": "ocpp_central_system_url", "value": "wss://u:p@cs"},
+                {"value": "no key"},
+                "x",
+            ]
+        }
+    )
+    assert await client.async_get_ocpp_config() == {
+        "ocpp_version": "OCPP_16_JSON",
+        "ocpp_charge_point_id": "CP1",
+        "ocpp_central_system_address": "cs.example",
+        "ocpp_central_system_port": 443,
+        "ocpp_security_profile": "2",
+    }
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    assert kwargs["url"] == "https://wallbox.example/v2/configs/ocpp"
+
+
+@pytest.mark.parametrize("payload", [None, "x", {}, {"configs": "x"}])
+async def test_get_ocpp_config_invalid(payload) -> None:
+    """Test an invalid OCPP config payload yields an empty dict."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_ocpp_config() == {}

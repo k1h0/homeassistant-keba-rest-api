@@ -261,6 +261,30 @@
             },
             "pv_time_left": {
                 "name": "PV-Restzeit"
+            },
+            "ocpp_status": {
+                "name": "OCPP-Status",
+                "state": {
+                    "online": "Online",
+                    "offline": "Offline",
+                    "stopped": "Gestoppt",
+                    "pending": "Verbindungsaufbau"
+                }
+            },
+            "ocpp_last_heartbeat": {
+                "name": "Letzter OCPP-Heartbeat"
+            },
+            "ocpp_version": {
+                "name": "OCPP-Version"
+            },
+            "ocpp_central_system": {
+                "name": "OCPP-Backend-Adresse"
+            },
+            "ocpp_charge_point_id": {
+                "name": "OCPP-Charge-Point-ID"
+            },
+            "ocpp_security_profile": {
+                "name": "OCPP-Sicherheitsprofil"
             }
         },
         "binary_sensor": {
@@ -272,6 +296,12 @@
             },
             "reserved": {
                 "name": "Reserviert"
+            },
+            "ocpp_backend_configured": {
+                "name": "OCPP-Backend eingerichtet"
+            },
+            "ocpp_connected": {
+                "name": "OCPP-Backend verbunden"
             }
         },
         "number": {

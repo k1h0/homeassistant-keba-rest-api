@@ -391,6 +391,36 @@ Entscheidungen (mit dem Nutzer abgestimmt):
 - [x] Commit `feat: add station max charging current number`
 - [ ] Live-Prüfung: nur mitlesen; nichts setzen oder aufheben
 
+### Task 4.3: OCPP-Sensoren (Nutzerwunsch)
+
+Quellen: `GET /v2/configs/ocpp/status` (`V2HostStatus`: `status`, `lastHearbeat` in ms) und `GET /v2/configs/ocpp` (`V2ConfigurationResponse` mit `configs: [{key, value}]`).
+
+- **Allowlist im API-Client:** übernommen werden nur `ocpp_version`, `ocpp_charge_point_id`, `ocpp_central_system_address`, `ocpp_central_system_port` und `ocpp_security_profile`. Geheimnisse wie `ocpp_central_system_authorization_key` und `ocpp_default_token_id` verlassen den Client nie, auch nicht ins Debug-Log.
+- „Backend eingerichtet“ bedeutet: Status `ONLINE`, `OFFLINE` oder `PENDING`. Das ist dieselbe Regel wie bei der Sperre der Strombegrenzung.
+
+Entitäten am Gerät KEBA System, alle mit `EntityCategory.DIAGNOSTIC`:
+
+| Entität (`translation_key`) | Quelle | Details |
+|---|---|---|
+| Binary `ocpp_backend_configured` | `status` | `on`, wenn nicht `STOPPED`; `None`, wenn unbekannt |
+| Binary `ocpp_connected`, CONNECTIVITY | `status` | `on` bei `ONLINE` |
+| Sensor `ocpp_status`, ENUM | `status` | `online`, `offline`, `stopped`, `pending` |
+| Sensor `ocpp_last_heartbeat`, TIMESTAMP | `lastHearbeat` | ms → UTC; `0` oder ungültig → `None` |
+| Sensor `ocpp_version` | `ocpp_version` | Text |
+| Sensor `ocpp_central_system` | Adresse und Port | `host:port`, ohne Port nur `host` |
+| Sensor `ocpp_charge_point_id` | `ocpp_charge_point_id` | standardmäßig deaktiviert |
+| Sensor `ocpp_security_profile` | `ocpp_security_profile` | 0–3, standardmäßig deaktiviert |
+
+**Interfaces:**
+- `async_get_ocpp_status() -> dict | None` liefert den ganzen `V2HostStatus`.
+- `async_get_ocpp_config() -> dict[str, Any]` liefert nur die Allowlist.
+- Coordinator: `ocpp_host_status: dict | None`, `ocpp_config: dict | None` und die Property `ocpp_status -> str | None`.
+
+- [x] Failing Tests: `test_get_ocpp_status`, `test_get_ocpp_config_allowlist`, `test_wallbox_coordinator_ocpp`, `test_ocpp_sensors`, `test_ocpp_binary_sensors`; Entitätsanzahlen
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Debug-Log des Coordinators um den OCPP-Status und die OCPP-Konfiguration ergänzen
+- [x] Commit `feat: add OCPP backend sensors`
+
 ## Schritt 5 (Skizze, optional): Preis und Verfügbarkeit
 
 - `GET /v2/configs/system/price` wird ein Sensor für den Preis pro kWh.
