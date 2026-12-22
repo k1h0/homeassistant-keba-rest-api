@@ -323,10 +323,73 @@ Button je Wallbox: `unlock` (`translation_key` `unlock_cable`, Icon `mdi:ev-plug
   - Die Polls laufen weiter ohne Fehler. Es ging kein Request an `unlock` oder `phase-toggle`.
   - Offen, weil nur durch Auslösen prüfbar: der tatsächliche Erfolgs-Body von `phase-toggle`, ob die Wallbox umschalten kann (`405`) und wie sie ein Entriegeln während des Ladens ablehnt.
 
-## Schritt 4 (Skizze): Ladestrombegrenzung
+## Schritt 4: Ladestrombegrenzung
 
-- `GET`/`POST /v2/profiles/chargepointmaxprofilezero` mit Body `{"profileItems": [v2ProfileItem]}` wird eine Number-Entität in A.
-- Vorab zu klären: das Schema `v2ProfileItem` (Einheit A oder W, Zeitformat), die Antwort `202` und das Zusammenspiel mit dem Lastmanagement.
+Ergebnis der Schema-Prüfung:
+
+| Operation | Vertrag | Verwendung |
+|---|---|---|
+| `GET /v2/profiles/chargepointmaxprofilezero` | `200`: `v2Profile`; `404`, wenn es kein Profil gibt | Abfrage bei jedem Poll, Wert der Number |
+| `POST /v2/profiles/chargepointmaxprofilezero` | Body `{"profileItems": [v2ProfileItem]}`; `200`: `v2Profile`, `202`: `V2ResponseMessage` | Setzen der Number |
+| `DELETE /v2/profiles/{name}` | `200`/`404`/`500`: `V2ResponseMessage` | Button „Begrenzung aufheben“ |
+| `GET /v2/configs/ocpp/status` | `200`: `{"status": ONLINE\|OFFLINE\|STOPPED\|PENDING, "lastHearbeat": ms}` | Sperre bei OCPP-Backend |
+
+- `v2ProfileItem`: `maxCurrentOffered` in **mA**, `startTime`/`stopTime` als `HH:MM:SS` (Ende `24:00:00`), `daysOfWeek` (Pflicht, mindestens ein Tag) und optional `numberOfPhases`. `numberOfPhases` wird weggelassen, damit die Phasen unverändert bleiben.
+- Das Profil gilt für die ganze Station (`socketNumber` 0) mit dem niedrigsten Stack-Level 0. Ein POST ersetzt alle Einträge.
+- Live-Stand (nur gelesen): `chargepointmaxprofilezero` gibt `404` zurück, ein solches Profil existiert also nicht. Vorhanden ist nur das Systemprofil `MaxAvailableCurrentProfile` (`MAX_AVAILABLE_CURRENT`, 100 A, 3 Phasen, rund um die Uhr).
+
+Entscheidungen (mit dem Nutzer abgestimmt):
+- Number „Maximaler Ladestrom“ am Gerät KEBA System: 6 A bis zum höchsten `maxCurrent` der Wallboxen (in mA, ohne Wallboxen 32 A), Schritt 1 A. Ohne Profil ist der Wert `None`.
+- Setzen schreibt genau einen Eintrag: `00:00:00`–`24:00:00`, alle 7 Tage. Danach folgt ein Refresh.
+- Button „Begrenzung aufheben“ löscht das Profil über seinen `name`. Ohne Profil wird kein Request gesendet, es folgt nur ein Refresh.
+- **Ein externes Lastmanagement per OCPP hat immer Vorrang.** Setzen und Aufheben werden mit `HomeAssistantError` abgelehnt, ohne Request, wenn
+  1. der OCPP-Status nicht `STOPPED` ist oder sich nicht abfragen lässt,
+  2. das Profil eine `ocppId` hat, also vom Backend angelegt wurde, oder
+  3. das Profil Zeitfenster hat, also nicht genau ein Eintrag rund um die Uhr an allen 7 Tagen ist.
+- Angezeigt wird immer der gerade gültige Eintrag: Wochentag und Uhrzeit in der Zeitzone von Home Assistant.
+- OCPP-Profile mit höherem Stack-Level und `CHARGE_POINT_EXTERNAL_CONSTRAINTS` begrenzen nach den OCPP-Regeln ohnehin stärker. Der tatsächlich angebotene Strom ist weiterhin der vorhandene Sensor „Offered current“.
+
+### Review Focus (Schritt 4)
+
+1. **OCPP-Backend verbunden oder Status unbekannt.** Erwartet wird, dass weder POST noch DELETE gesendet werden und eine verständliche Meldung kommt. Tests: `test_write_block_reason`, `test_number_set_blocked`, `test_clear_button_blocked`.
+2. **Profil mit Zeitfenstern** aus App oder OCPP. Erwartet wird ein Wert für das gerade gültige Fenster und kein Überschreiben. Tests: `test_active_limit`, `test_write_block_reason`.
+3. **Fenster bis `24:00:00`** und ein Zeitpunkt außerhalb aller Fenster. Erwartet wird, dass `24:00:00` als Tagesende gilt und außerhalb aller Fenster `None` kommt. Test: `test_active_limit`.
+4. **Kein Profil (`404`)**. Erwartet wird: Wert `None`, Setzen legt das Profil an, Aufheben sendet keinen Request. Tests: `test_number_value_and_set`, `test_clear_button`.
+5. **Kaputtes Profil** (Items fehlen, sind keine Liste oder haben ungültige Zeiten). Erwartet wird `None` und eine Sperre statt einer Exception. Tests: `test_active_limit`, `test_write_block_reason`.
+
+### Task 4.1: API und Coordinator
+
+**Files:** `api.py`, `coordinator.py`, `tests/conftest.py`, `test_api.py`, `test_coordinator.py`
+
+**Interfaces:**
+- `async_get_max_current_profile() -> dict | None` (bereits committet)
+- `async_set_max_current(current_a: int) -> Any` sendet `maxCurrentOffered = current_a * 1000`
+- `async_delete_profile(name: str) -> Any` mit URL-kodiertem Namen
+- `async_get_ocpp_status() -> str | None`
+- `KebaDataUpdateCoordinator.max_current_profile: dict | None` und `ocpp_status: str | None`; bei Fehler jeweils `None`
+
+- [x] Failing Tests für das Lesen des Profils → implementieren → Commit `feat: fetch station max current profile`
+- [x] Live (nur gelesen): `404` ohne Profil, nur `MaxAvailableCurrentProfile` vorhanden
+- [ ] Failing Tests: `test_set_max_current_payload`, `test_delete_profile_request`, `test_profile_writes_rejected_raise`, `test_get_ocpp_status`, `test_wallbox_coordinator_ocpp_status`
+- [ ] FAIL prüfen → implementieren → PASS prüfen
+- [ ] Commit `feat: add max current profile write and OCPP status calls`
+
+### Task 4.2: Number, Button und Sperrlogik
+
+**Files:** neu `current_limit.py` und `number.py`; `button.py`, `__init__.py` (`Platform.NUMBER`), `strings.json`, `translations/*.json`, neu `test_current_limit.py`, `test_platforms.py`, README, `integration_mapping.md`, `quality_scale.yaml`
+
+**Interfaces (`current_limit.py`):**
+- `active_limit_a(profile: dict | None, now: datetime) -> float | None`
+- `write_block_reason(profile: dict | None, ocpp_status: str | None) -> str | None`; `None` bedeutet: Schreiben ist erlaubt
+- `max_limit_a(wallboxes: dict) -> int`
+- `KebaMaxCurrentNumber(coordinator)`, `translation_key` `max_charging_current`, unique ID `{entry_id}_max_charging_current`
+- `KebaClearCurrentLimitButton(coordinator)`, `translation_key` `clear_current_limit`, unique ID `{entry_id}_clear_current_limit_button`
+
+- [ ] Failing Tests: `test_active_limit`, `test_write_block_reason`, `test_max_limit`, `test_number_value_and_set`, `test_number_set_blocked`, `test_clear_button`, `test_clear_button_blocked`; Entitätsanzahl der Buttons und neue Plattform im Setup
+- [ ] FAIL prüfen → implementieren → PASS prüfen
+- [ ] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`parallel-updates`, `entity-translations`, `action-exceptions`)
+- [ ] Commit `feat: add station max charging current number`
+- [ ] Live-Prüfung: nur mitlesen; nichts setzen oder aufheben
 
 ## Schritt 5 (Skizze, optional): Preis und Verfügbarkeit
 
