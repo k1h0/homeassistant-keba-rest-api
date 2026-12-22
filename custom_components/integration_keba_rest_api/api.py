@@ -477,12 +477,14 @@ class KebaRestIntegrationApiClient:
 
     async def async_request_update(self, payload: dict[str, Any]) -> Any:
         """Start installation of the update described by the portal payload."""
-        return await self._api_wrapper(
+        resp = await self._api_wrapper(
             method="post",
             url=self._url + "/v2/updates/request",
             data=payload,
             timeout=_UPDATE_REQUEST_TIMEOUT,
         )
+        _raise_if_not_accepted(resp)
+        return resp
 
     async def async_get_update_request_status(self) -> Any:
         """Get the status of an update started through the request endpoint."""
