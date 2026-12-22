@@ -27,4 +27,5 @@ updates:
     ignore:
       # Dependabot should not update Home Assistant as that should match the homeassistant key in hacs.json
       - dependency-name: "homeassistant"
-
+      # habluetooth must match the version pinned by the Home Assistant release in requirements_dev.txt
+      - dependency-name: "habluetooth"
