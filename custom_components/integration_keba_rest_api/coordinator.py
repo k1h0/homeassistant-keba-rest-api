@@ -61,7 +61,10 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
                 detail = await self.config_entry.runtime_data.client.async_get_wallbox(
                     serial
                 )
-                data[serial] = detail
+                data[serial] = {
+                    **detail,
+                    "lastSession": await self._async_get_latest_session(serial),
+                }
             except KebaRestIntegrationApiClientError as exc:
                 self.logger.debug("Error fetching wallbox %s: %s", serial, exc)
             except Exception:  # pylint: disable=broad-except
@@ -81,6 +84,17 @@ class KebaDataUpdateCoordinator(DataUpdateCoordinator):
             )
 
         return data
+
+    async def _async_get_latest_session(self, serial: str) -> dict | None:
+        """Return the latest session; keep the previous one if the query fails."""
+        try:
+            return await self.config_entry.runtime_data.client.async_get_latest_session(
+                serial
+            )
+        except KebaRestIntegrationApiClientError as exc:
+            self.logger.debug("Error fetching latest session of %s: %s", serial, exc)
+        previous = (self.data or {}).get(serial) or {}
+        return previous.get("lastSession")
 
 
 class KebaUpdateCoordinator(DataUpdateCoordinator[KebaUpdateState]):

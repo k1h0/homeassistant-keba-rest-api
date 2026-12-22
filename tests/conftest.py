@@ -63,7 +63,29 @@ def wallbox_detail() -> dict:
 
 
 @pytest.fixture
-def mock_api(wallbox_detail: dict) -> MagicMock:
+def session_detail() -> dict:
+    """Return a representative v2Session payload for a finished session."""
+    return {
+        "id": 42,
+        "wallboxNumber": 1,
+        "wallboxSerialNumber": "123456",
+        "status": "CLOSED",
+        "startingMeterValue": 1000000000,
+        "startDate": 1766390400000,
+        "energyConsumed": 12345678,
+        "energyConsumedInKwh": 12.345678,
+        "duration": 5400000,
+        "tokenId": "04A1B2C3",
+        "endingMeterValue": 1012345678,
+        "endDate": 1766395800000,
+        "terminationReason": "UNPLUG_EV",
+        "price": 0.3,
+        "totalPrice": 3.7,
+    }
+
+
+@pytest.fixture
+def mock_api(wallbox_detail: dict, session_detail: dict) -> MagicMock:
     """Return an AsyncMock API client."""
     client = MagicMock()
     client.async_login_jwt = AsyncMock(
@@ -78,6 +100,7 @@ def mock_api(wallbox_detail: dict) -> MagicMock:
         return_value={"wallboxes": [{"serialNumber": "123456"}]}
     )
     client.async_get_wallbox = AsyncMock(return_value=wallbox_detail)
+    client.async_get_latest_session = AsyncMock(return_value=session_detail)
     client.async_get_api_version = AsyncMock(return_value="2.5.0")
     client.async_get_package_version = AsyncMock(return_value="1.2.3")
     client.async_get_device_serial_number = AsyncMock(return_value="123456")

@@ -74,6 +74,7 @@ async def test_refresh_requires_token_and_access() -> None:
         ("async_request_update", ({"location": "x"},)),
         ("async_get_update_request_status", ()),
         ("async_get_update_log", (50,)),
+        ("async_get_latest_session", ("123456",)),
     ],
 )
 async def test_endpoint_methods(method: str, args: tuple) -> None:
@@ -81,7 +82,8 @@ async def test_endpoint_methods(method: str, args: tuple) -> None:
     client, _session = make_client()
     client._api_wrapper = AsyncMock(return_value="OK")
     result = await getattr(client, method)(*args)
-    assert result == ("OK" if method != "async_get_package_version" else "OK")
+    expected = None if method == "async_get_latest_session" else "OK"
+    assert result == expected
     assert client._api_wrapper.await_count == 1
 
 
@@ -324,3 +326,31 @@ async def test_api_wrapper_auth_not_applicable() -> None:
         await client._api_wrapper(
             "post", "https://wallbox.example/v2/jwt/login", include_auth=False
         )
+
+
+async def test_get_latest_session_query() -> None:
+    """Test the latest-session query and URL encoding of the serial number."""
+    client, _session = make_client()
+    session = {"id": 1, "status": "CLOSED"}
+    client._api_wrapper = AsyncMock(return_value={"sessions": [session, {"id": 0}]})
+    assert await client.async_get_latest_session("12 3/4") == session
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    url = kwargs["url"]
+    assert url.startswith("https://wallbox.example/v2/sessions?")
+    for part in (
+        "offset=0",
+        "limit=1",
+        "orderField=SESSION_START_DATE",
+        "orderDir=DESC",
+        "filters=SOCKET_SERIAL_NUMBER%3D12+3%2F4",
+    ):
+        assert part in url
+
+
+@pytest.mark.parametrize("payload", [{"sessions": []}, {}, "x", {"sessions": ["x"]}])
+async def test_get_latest_session_empty_or_invalid(payload) -> None:
+    """Test empty or unexpected session payloads mean there is no session."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_latest_session("123456") is None

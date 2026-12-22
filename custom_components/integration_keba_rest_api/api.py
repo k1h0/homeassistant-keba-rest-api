@@ -8,7 +8,7 @@ import socket
 import ssl
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import aiohttp  # type: ignore[import]
 
@@ -103,6 +103,33 @@ class KebaRestIntegrationApiClient:
             method="get",
             url=self._url + "/v2/wallboxes/" + serial_number,
         )
+
+    async def async_get_latest_session(self, serial_number: str) -> dict | None:
+        """
+        Get the most recent charging session of a wallbox, or None if none exists.
+
+        API: GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE
+             &orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<serialNumber>
+        Contract: docs/keba-rest-api/openapi_pretty.json (V2SessionList)
+        """
+        query = urlencode(
+            {
+                "offset": 0,
+                "limit": 1,
+                "orderField": "SESSION_START_DATE",
+                "orderDir": "DESC",
+                "filters": f"SOCKET_SERIAL_NUMBER={serial_number}",
+            }
+        )
+        resp = await self._api_wrapper(
+            method="get",
+            url=f"{self._url}/v2/sessions?{query}",
+        )
+        sessions = resp.get("sessions") if isinstance(resp, dict) else None
+        if not isinstance(sessions, list) or not sessions:
+            return None
+        latest = sessions[0]
+        return latest if isinstance(latest, dict) else None
 
     async def async_set_wallbox_start_charging(self, serial_number: str) -> Any:
         """
