@@ -161,7 +161,10 @@ action. The value can be set from 5 to 600 seconds; the default is 60 seconds.
 ## Known limitations
 
 - Local `.keb` firmware uploads are not supported.
-- The integration does not automatically remove firmware update locks.
+- The integration does not automatically remove firmware update locks. While
+  the wallbox holds the update lock, the firmware update entity shows an update
+  in progress, also one started outside Home Assistant, and refuses to start
+  another one.
 - A firmware update is offered only when the KEBA portal provides a
   recognizable version number. The portal description is shown as release
   notes.

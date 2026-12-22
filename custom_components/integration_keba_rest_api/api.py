@@ -493,6 +493,25 @@ class KebaRestIntegrationApiClient:
             url=self._url + "/v2/updates/request/status",
         )
 
+    async def async_is_update_locked(self) -> bool:
+        """
+        Return whether a firmware update currently holds the update lock.
+
+        API: GET /v2/updates/lock
+        Contract: docs/keba-rest-api/openapi_pretty.json (200 while an update
+        process runs, 404 once it finished, successful or not).
+        """
+        try:
+            await self._api_wrapper(
+                method="get",
+                url=self._url + "/v2/updates/lock",
+            )
+        except KebaRestIntegrationApiClientCommunicationError as exc:
+            if _is_http_status(exc, HTTPStatus.NOT_FOUND):
+                return False
+            raise
+        return True
+
     async def async_get_update_log(self, count: int = 50) -> Any:
         """Get a bounded number of update log lines, newest first."""
         bounded_count = max(1, min(count, 200))

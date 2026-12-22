@@ -46,6 +46,8 @@ class KebaUpdateState:
     signature: str | None = None
     description: str | None = None
     status: str | None = None
+    # True while GET /v2/updates/lock reports a running update; None if unknown.
+    update_locked: bool | None = None
     update_percentage: int | None = None
     length: int | None = None
     size: int | None = None

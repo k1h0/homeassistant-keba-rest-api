@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
 import pytest
+from homeassistant.components.update import UpdateEntityFeature
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.integration_keba_rest_api.api import (
@@ -394,3 +395,35 @@ def test_apply_status_non_dict(hass, mock_config_entry, mock_api) -> None:
     """Test non-dict status responses are ignored."""
     entity = make_update_entity(hass, mock_config_entry, mock_api)
     entity._apply_status("status")
+
+
+def test_lock_marks_update_in_progress(hass, mock_config_entry, mock_api) -> None:
+    """A held lock shows a running update, also one started elsewhere."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    entity.coordinator.async_set_updated_data(
+        KebaUpdateState(installed_version="1.2.3", update_locked=True)
+    )
+    assert entity.in_progress is True
+    assert entity.supported_features & UpdateEntityFeature.PROGRESS
+
+
+async def test_install_refused_while_locked(hass, mock_config_entry, mock_api) -> None:
+    """No update request is sent while the station holds the update lock."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_is_update_locked.return_value = True
+    with pytest.raises(HomeAssistantError, match="already running"):
+        await entity.async_install("1.3.0", False)
+    mock_api.async_request_update.assert_not_awaited()
+
+
+async def test_install_refused_when_lock_unknown(
+    hass, mock_config_entry, mock_api
+) -> None:
+    """No update request is sent when the lock cannot be checked."""
+    entity = make_update_entity(hass, mock_config_entry, mock_api)
+    mock_api.async_is_update_locked.side_effect = KebaRestIntegrationApiClientError(
+        "down"
+    )
+    with pytest.raises(HomeAssistantError, match="Unable to check"):
+        await entity.async_install("1.3.0", False)
+    mock_api.async_request_update.assert_not_awaited()

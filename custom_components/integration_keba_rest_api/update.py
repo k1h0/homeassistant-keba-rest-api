@@ -22,7 +22,7 @@ from .api import (
     KebaRestIntegrationApiClientError,
 )
 from .const import LOGGER
-from .coordinator import KebaUpdateCoordinator
+from .coordinator import KebaUpdateCoordinator, bounded_percentage
 from .data import KebaUpdateState
 from .entity import system_device_info
 
@@ -45,6 +45,7 @@ _START_GRACE_SECONDS = 120
 _MAX_LOG_LENGTH = 8000
 _ERR_NO_UPDATE = "KEBA did not provide an installable update"
 _ERR_UPDATE_RUNNING = "A KEBA firmware update is already running"
+_ERR_LOCK_UNKNOWN = "Unable to check whether a KEBA firmware update is running"
 _ERR_VERSION_UNAVAILABLE = "The requested KEBA firmware version is unavailable"
 _ERR_UPDATE_FAILED = "KEBA firmware update failed"
 _ERR_UPDATE_TIMEOUT = "KEBA firmware update timed out"
@@ -144,14 +145,20 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
             features |= UpdateEntityFeature.RELEASE_NOTES
         if self._state.location and self._state.latest_version:
             features |= UpdateEntityFeature.INSTALL
-        if self._state.status or self._state.update_percentage is not None:
+        if (
+            self._state.status
+            or self._state.update_percentage is not None
+            or self._state.update_locked
+        ):
             features |= UpdateEntityFeature.PROGRESS
         return features
 
     @property
     def in_progress(self) -> bool:
-        """Return whether an update is currently running."""
-        return self._state.status in _ACTIVE_STATUSES
+        """Return whether an update is running, also one started elsewhere."""
+        return bool(self._state.update_locked) or self._state.status in (
+            _ACTIVE_STATUSES
+        )
 
     @property
     def update_percentage(self) -> int | None:
@@ -181,6 +188,7 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
             raise HomeAssistantError(_ERR_UPDATE_RUNNING)
         if version and version != state.latest_version:
             raise HomeAssistantError(_ERR_VERSION_UNAVAILABLE)
+        await self._ensure_not_locked()
 
         payload = {
             key: value
@@ -222,6 +230,17 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
             message = f"{_ERR_UPDATE_FAILED}: {exc}"
             LOGGER.error("%s", message)
             raise HomeAssistantError(message) from exc
+
+    async def _ensure_not_locked(self) -> None:
+        """Refuse to start while the station holds the update lock."""
+        client = self._entry.runtime_data.client
+        try:
+            locked = await client.async_is_update_locked()
+        except KebaRestIntegrationApiClientError as exc:
+            message = f"{_ERR_LOCK_UNKNOWN}: {exc}"
+            raise HomeAssistantError(message) from exc
+        if locked:
+            raise HomeAssistantError(_ERR_UPDATE_RUNNING)
 
     async def _poll_installation(self, previous_version: str | None = None) -> None:
         """Poll the KEBA request status until the update is confirmed or failed."""
@@ -347,16 +366,13 @@ class KebaFirmwareUpdateEntity(CoordinatorEntity[KebaUpdateCoordinator], UpdateE
         """Apply a status response to the coordinator state."""
         if not isinstance(response, dict):
             return
-        percentage = response.get("firmwareDownloadPercent")
-        if isinstance(percentage, int):
-            percentage = max(0, min(percentage, 100))
-        else:
-            percentage = None
         self.coordinator.async_set_updated_data(
             replace(
                 self._state,
                 status=response.get("updateProcessStatus"),
-                update_percentage=percentage,
+                update_percentage=bounded_percentage(
+                    response.get("firmwareDownloadPercent")
+                ),
                 length=response.get("length"),
                 size=response.get("size"),
             )

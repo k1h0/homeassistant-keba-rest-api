@@ -729,3 +729,33 @@ async def test_request_update_accepted() -> None:
         "acceptStatus": "ACCEPTED"
     }
     assert client._api_wrapper.await_args.kwargs["timeout"] == 3600
+
+
+@pytest.mark.parametrize(("status", "expected"), [(200, True), (404, False)])
+async def test_is_update_locked(*, status: int, expected: bool) -> None:
+    """HTTP 200 means a held update lock, HTTP 404 means none."""
+    client, session = make_client()
+    response = MagicMock(status=status)
+    response.read = AsyncMock(return_value=b'{"acceptStatus": "ACCEPTED"}')
+    if status == 404:
+        response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+            MagicMock(), (), status=404
+        )
+    session.request = AsyncMock(return_value=response)
+    assert await client.async_is_update_locked() is expected
+    assert session.request.await_args.kwargs["method"] == "get"
+    assert session.request.await_args.kwargs["url"] == (
+        "https://wallbox.example/v2/updates/lock"
+    )
+
+
+async def test_is_update_locked_other_http_error() -> None:
+    """Other HTTP errors of the lock query are raised."""
+    client, session = make_client()
+    response = MagicMock(status=500)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=500
+    )
+    session.request = AsyncMock(return_value=response)
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client.async_is_update_locked()
