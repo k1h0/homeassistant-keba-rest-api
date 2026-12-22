@@ -17,6 +17,11 @@ start_charging:
       selector:
         device:
           integration: integration_keba_rest_api
+    token_id:
+      required: false
+      example: "A2D80F8E"
+      selector:
+        text:
 
 stop_charging:
   name: Stop charging
@@ -52,3 +57,21 @@ stop_boost:
       selector:
         device:
           integration: integration_keba_rest_api
+
+set_phases:
+  name: Set phases
+  description: Switch the selected wallbox to charge with one or three phases.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: integration_keba_rest_api
+    phases:
+      required: true
+      example: "1"
+      selector:
+        select:
+          options:
+            - "1"
+            - "3"

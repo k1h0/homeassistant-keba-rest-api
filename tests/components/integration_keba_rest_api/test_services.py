@@ -93,7 +93,9 @@ async def test_service_calls(hass, mock_config_entry, mock_api) -> None:
         {"device_id": device_id},
         blocking=True,
     )
-    mock_api.async_set_wallbox_start_charging.assert_awaited_once_with("123456")
+    mock_api.async_set_wallbox_start_charging.assert_awaited_once_with(
+        "123456", token_id=None
+    )
     mock_api.async_set_wallbox_stop_charging.assert_awaited_once_with("123456")
 
 
@@ -304,3 +306,78 @@ async def test_start_boost_service_errors(
         await hass.services.async_call(
             DOMAIN, service, {"device_id": device_id, **data}, blocking=True
         )
+
+
+@pytest.mark.parametrize(
+    ("token_id", "expected"),
+    [("A2D80F8E", "A2D80F8E"), ("  A2D80F8E ", "A2D80F8E"), ("", None), ("   ", None)],
+)
+async def test_start_charging_service_token_id(
+    hass, mock_config_entry, mock_api, token_id, expected
+) -> None:
+    """Test start_charging passes a trimmed token id and ignores empty input."""
+    await async_setup(hass, {})
+    device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
+    await hass.services.async_call(
+        DOMAIN,
+        "start_charging",
+        {"device_id": device_id, "token_id": token_id},
+        blocking=True,
+    )
+    mock_api.async_set_wallbox_start_charging.assert_awaited_once_with(
+        "123456", token_id=expected
+    )
+
+
+@pytest.mark.parametrize(("phases", "expected"), [("1", 1), ("3", 3), (3, 3)])
+async def test_set_phases_service(
+    hass, mock_config_entry, mock_api, phases, expected
+) -> None:
+    """Test set_phases sends the phase count to the selected wallbox."""
+    await async_setup(hass, {})
+    device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
+    await hass.services.async_call(
+        DOMAIN, "set_phases", {"device_id": device_id, "phases": phases}, blocking=True
+    )
+    mock_api.async_set_phases.assert_awaited_once_with("123456", expected)
+    refresh = mock_config_entry.runtime_data.coordinator.async_request_refresh
+    refresh.assert_awaited_once()
+
+
+@pytest.mark.parametrize("phases", [None, "2", 0, "three", "", 1.5])
+async def test_set_phases_service_invalid(
+    hass, mock_config_entry, mock_api, phases
+) -> None:
+    """Test unsupported phase counts send no request."""
+    await async_setup(hass, {})
+    device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    data = {"device_id": device_id}
+    if phases is not None:
+        data["phases"] = phases
+    with pytest.raises(ServiceValidationError, match="1 or 3 phases"):
+        await hass.services.async_call(DOMAIN, "set_phases", data, blocking=True)
+    mock_api.async_set_phases.assert_not_awaited()
+
+
+async def test_set_phases_service_errors(hass, mock_config_entry, mock_api) -> None:
+    """Test phase toggle API errors and failed refreshes surface as errors."""
+    await async_setup(hass, {})
+    device_id = make_device(hass, mock_config_entry)
+    mock_config_entry.runtime_data.client = mock_api
+    mock_config_entry.runtime_data.coordinator.async_request_refresh = AsyncMock()
+    mock_api.async_set_phases.side_effect = KebaRestIntegrationApiClientError(
+        "Phase switching is not supported by this wallbox."
+    )
+    data = {"device_id": device_id, "phases": "1"}
+    with pytest.raises(HomeAssistantError, match="not supported"):
+        await hass.services.async_call(DOMAIN, "set_phases", data, blocking=True)
+
+    mock_api.async_set_phases.side_effect = None
+    mock_config_entry.runtime_data.coordinator.last_update_success = False
+    with pytest.raises(HomeAssistantError, match="Unable to refresh"):
+        await hass.services.async_call(DOMAIN, "set_phases", data, blocking=True)

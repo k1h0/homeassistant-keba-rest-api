@@ -106,15 +106,25 @@ Do not infer a unit from a field name alone.
 `custom_components/integration_keba_rest_api/services.py` resolves a Home
 Assistant device target to an integration entry and wallbox serial number.
 
-- `integration_keba_rest_api.start_charging` calls the v2 start operation.
+- `integration_keba_rest_api.start_charging` calls the v2 start operation. An
+  optional `token_id` is sent URL-encoded as query parameter `id`.
 - `integration_keba_rest_api.stop_charging` calls the v2 stop operation.
 - `integration_keba_rest_api.fetch_data` requests a coordinator refresh.
+- `integration_keba_rest_api.set_phases` calls
+  `POST /v2/wallboxes/{serialNumber}/phase-toggle?numberOfPhases=1|3` with an
+  empty JSON body. The contract documents no success body, so any 2xx response
+  is accepted. HTTP 405 means the wallbox cannot switch phases and is reported
+  as such. It is an action, not a select, because the API does not report the
+  number of phases in use (`phaseUsed` is the phase rotation).
+- The **Unlock cable** button calls `POST /v2/wallboxes/{serialNumber}/unlock`.
+- The `*-sync` start/stop variants are not used: they block for up to 60 s.
 - `integration_keba_rest_api.start_boost` calls `POST /v2/configs/lmgmt/boost`
   with `{"duration": <seconds>}`; `integration_keba_rest_api.stop_boost` and the
   **Stop boost** button call `DELETE /v2/configs/lmgmt/boost`. Both are
   station-wide, so any device of the entry (including the KEBA System device)
-  is a valid target. A `V2ResponseMessage` whose `acceptStatus` is not
-  `ACCEPTED` is raised as an error even with HTTP 200.
+  is a valid target.
+- For boost, start, stop, phase toggle and unlock, a `V2ResponseMessage` whose
+  `acceptStatus` is not `ACCEPTED` is raised as an error even with HTTP 200.
 - Start and stop handlers refresh the coordinator after the command completes.
 - New actions should follow the same device-target resolution and refresh pattern.
 

@@ -300,9 +300,9 @@ Button je Wallbox: `unlock` (`translation_key` `unlock_cable`, Icon `mdi:ev-plug
 - `async_set_phases(serial_number: str, number_of_phases: int) -> Any`; bei anderen Werten als 1 und 3 wird `ValueError` geworfen
 - `async_unlock_wallbox(serial_number: str) -> Any`
 
-- [ ] Failing Tests: `test_start_charging_with_token_id`, `test_set_phases_request`, `test_set_phases_invalid_value`, `test_set_phases_not_supported`, `test_unlock_wallbox_request`, `test_charging_actions_rejected_raise`
-- [ ] FAIL prüfen → implementieren → PASS prüfen
-- [ ] Commit `feat: add phase toggle, unlock and token start API calls`
+- [x] Failing Tests: `test_start_charging_with_token_id`, `test_set_phases_request`, `test_set_phases_invalid_value`, `test_set_phases_not_supported`, `test_unlock_wallbox_request`, `test_charging_actions_rejected_raise`
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Commit `feat: add phase toggle, unlock and token start API calls`
 
 ### Task 3.2: Aktionen und Button
 
@@ -313,10 +313,10 @@ Button je Wallbox: `unlock` (`translation_key` `unlock_cable`, Icon `mdi:ev-plug
 - `WallboxActionButton(coordinator, serial, action="unlock")`
 - `_handle_start_charging` und `_handle_stop_charging` nutzen `_refresh_after_action`, die Meldungen bleiben gleich.
 
-- [ ] Failing Tests: `test_start_charging_service_token_id`, `test_set_phases_service`, `test_set_phases_service_invalid`, `test_set_phases_service_errors`, `test_unlock_button`, `test_unlock_button_error`; Entitätsanzahl der Buttons 4 → 5
-- [ ] FAIL prüfen → implementieren → PASS prüfen
-- [ ] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
-- [ ] Commit `feat: add set_phases action, token start and unlock button`
+- [x] Failing Tests: `test_start_charging_service_token_id`, `test_set_phases_service`, `test_set_phases_service_invalid`, `test_set_phases_service_errors`, `test_unlock_button`, `test_unlock_button_error`; Entitätsanzahl der Buttons 4 → 5
+- [x] FAIL prüfen → implementieren → PASS prüfen
+- [x] Vollständige Checks; README, `integration_mapping.md`, Evidence in `quality_scale.yaml` (`action-setup`, `docs-actions`)
+- [x] Commit `feat: add set_phases action, token start and unlock button`
 - [ ] Live-Prüfung mit `./scripts/develop`, nur mitlesen; keine Aktion auslösen
 
 ## Schritt 4 (Skizze): Ladestrombegrenzung

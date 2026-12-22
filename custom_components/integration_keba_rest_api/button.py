@@ -35,6 +35,7 @@ async def async_setup_entry(
         entities.append(WallboxActionButton(coordinator, serial, action="fetch_data"))
         entities.append(WallboxActionButton(coordinator, serial, action="start"))
         entities.append(WallboxActionButton(coordinator, serial, action="stop"))
+        entities.append(WallboxActionButton(coordinator, serial, action="unlock"))
 
     async_add_entities(entities)
 
@@ -56,6 +57,9 @@ async def async_setup_entry(
                 )
                 new_entities.append(
                     WallboxActionButton(coordinator, serial, action="stop")
+                )
+                new_entities.append(
+                    WallboxActionButton(coordinator, serial, action="unlock")
                 )
             async_add_entities(new_entities)
             known = current
@@ -86,6 +90,10 @@ class WallboxActionButton(KebaRestIntegrationEntity, ButtonEntity):
             self._attr_translation_key = "start_charging"
             self._attr_icon = "mdi:play-circle-outline"
             self._attr_unique_id = f"wallbox_{serial}_start_charging_button"
+        elif action == "unlock":
+            self._attr_translation_key = "unlock_cable"
+            self._attr_icon = "mdi:ev-plug-type2"
+            self._attr_unique_id = f"wallbox_{serial}_unlock_button"
         else:
             self._attr_translation_key = "stop_charging"
             self._attr_icon = "mdi:stop-circle-outline"
@@ -103,10 +111,17 @@ class WallboxActionButton(KebaRestIntegrationEntity, ButtonEntity):
 
             if self.action == "start":
                 await client.async_set_wallbox_start_charging(self.serial)
+            elif self.action == "unlock":
+                await client.async_unlock_wallbox(self.serial)
             else:
                 await client.async_set_wallbox_stop_charging(self.serial)
         except KebaRestIntegrationApiClientError as exc:
-            msg = f"Unable to {self.action} charging for wallbox {self.serial}: {exc}"
+            what = (
+                "unlock the cable"
+                if self.action == "unlock"
+                else f"{self.action} charging"
+            )
+            msg = f"Unable to {what} for wallbox {self.serial}: {exc}"
             raise HomeAssistantError(msg) from exc
 
         await self.coordinator.async_request_refresh()

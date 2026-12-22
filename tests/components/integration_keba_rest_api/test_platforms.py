@@ -276,7 +276,7 @@ async def test_platform_setup_and_dynamic_entities(
 
     add_buttons = MagicMock()
     await async_setup_buttons(hass, mock_config_entry, add_buttons)
-    assert len(add_buttons.call_args.args[0]) == 4
+    assert len(add_buttons.call_args.args[0]) == 5
 
     listeners = [call.args[0] for call in coordinator.async_add_listener.call_args_list]
     coordinator.data["654321"] = dict(wallbox_detail)
@@ -286,6 +286,7 @@ async def test_platform_setup_and_dynamic_entities(
     assert add_sensors.call_count == 2
     assert add_binary.call_count == 2
     assert add_buttons.call_count == 2
+    assert len(add_buttons.call_args.args[0]) == 4
 
 
 async def test_sensor_setup_without_system_coordinator(
@@ -683,3 +684,42 @@ async def test_stop_boost_button(hass, mock_config_entry, wallbox_detail) -> Non
     client.async_stop_boost.side_effect = KebaRestIntegrationApiClientError("no")
     with pytest.raises(HomeAssistantError, match="Unable to stop the boost"):
         await button.async_press()
+
+
+async def test_unlock_button(hass, mock_config_entry, wallbox_detail, mock_api) -> None:
+    """Test the unlock button unlocks the cable of its wallbox and refreshes."""
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    mock_config_entry.runtime_data = MagicMock(client=mock_api)
+    coordinator.config_entry = mock_config_entry
+    coordinator.async_request_refresh = AsyncMock()
+
+    button = WallboxActionButton(coordinator, "123456", action="unlock")
+    assert button.translation_key == "unlock_cable"
+    assert button.icon == "mdi:ev-plug-type2"
+    assert button.unique_id == "wallbox_123456_unlock_button"
+    await button.async_press()
+    mock_api.async_unlock_wallbox.assert_awaited_once_with("123456")
+    coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_unlock_button_error(
+    hass, mock_config_entry, wallbox_detail, mock_api
+) -> None:
+    """Test a rejected unlock surfaces as a Home Assistant error."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.integration_keba_rest_api.api import (
+        KebaRestIntegrationApiClientError,
+    )
+
+    coordinator = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    mock_config_entry.runtime_data = MagicMock(client=mock_api)
+    coordinator.config_entry = mock_config_entry
+    coordinator.async_request_refresh = AsyncMock()
+    mock_api.async_unlock_wallbox.side_effect = KebaRestIntegrationApiClientError(
+        "Request REJECTED: Charging in progress"
+    )
+    button = WallboxActionButton(coordinator, "123456", action="unlock")
+    with pytest.raises(HomeAssistantError, match="Unable to unlock the cable"):
+        await button.async_press()
+    coordinator.async_request_refresh.assert_not_awaited()
