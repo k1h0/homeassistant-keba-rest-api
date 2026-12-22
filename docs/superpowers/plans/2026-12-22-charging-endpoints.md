@@ -113,12 +113,82 @@ Unique IDs folgen dem bestehenden Muster `wallbox_{serial}_{key}`. Die Schlüsse
 
 ---
 
-## Schritt 1 (Skizze): Sensoren für den Ladevorgang
+## Schritt 1: Sensoren für den aktuellen bzw. letzten Ladevorgang
 
-- API: `GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE&orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<sn>` liefert `V2SessionList`.
-- Die Abfrage läuft im Coordinator pro Wallbox, und das Ergebnis liegt unter dem Schlüssel `lastSession` im Detail-Dict.
-- Sensoren: Energie (`energyConsumedInKwh`, kWh), Dauer (`duration`, Einheit prüfen), Start/Ende (`startDate`/`endDate`, Timestamp in ms prüfen), `terminationReason` (ENUM), `tokenId`, `totalPrice`.
-- Vorab zu klären: die Einheit von `energyConsumed` im Vergleich zu `energyConsumedInKwh`, das Format der Filter-Syntax und der Status-Enum.
+Ergebnis der Schema-Prüfung (`v2Session`, `GET /v2/sessions`):
+
+| Feld | Einheit laut Schema | Entität (`translation_key`) | Skalierung |
+|---|---|---|---|
+| `energyConsumed` (required) | mWh (Differenz der Zählerstände, die in mWh angegeben sind) | `session_energy`, ENERGY, `TOTAL_INCREASING` | × 0,001 → Wh, angezeigt in kWh. Fehlt der Wert, wird `energyConsumedInKwh` × 1000 verwendet |
+| `duration` | ms | `session_duration`, DURATION | × 0,001 → s, angezeigt in min |
+| `startDate` (required) | Timestamp; die Beispiele im Schema verwenden ms | `session_start`, TIMESTAMP | ms → UTC-`datetime` |
+| `endDate` | Timestamp (ms) | `session_end`, TIMESTAMP | `None`, solange der Ladevorgang läuft |
+| `status` (`v2SessionStatus`) | Enum `INITIATED`, `PWM_CHARGING`, `BLOCKED`, `CLOSED` | `session_status`, ENUM | kleingeschrieben |
+| `terminationReason` (`v2TerminationReason`) | Enum mit 16 Werten | `session_termination_reason`, ENUM | kleingeschrieben; `None`, solange der Ladevorgang läuft |
+| `tokenId` | String | `session_token_id` | unverändert |
+| `totalPrice` | Zahl, ohne Währung (bei laufendem Ladevorgang eine Schätzung) | `session_total_price`, MONETARY | Einheit ist `hass.config.currency` |
+
+Abfrage pro Wallbox und Poll: `GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE&orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<sn>`. Die Antwort ist `{"sessions": [...]}`. Ist die Liste leer, gibt es noch keinen Ladevorgang.
+
+Benennung (Entscheidung vom 2026-12-22): Die deutschen Namen verwenden „Ladesitzung“ (z. B. „Dauer Ladesitzung“), weil `duration` die gesamte Zeit vom Beginn bis zum Ende der Session misst, einschließlich Pausen. Die reine Ladezeit ist das nicht. Die Dauer wird in Stunden angezeigt.
+
+Unique IDs: `wallbox_{serial}_sessionEnergy`, `…_sessionDuration`, `…_sessionStart`, `…_sessionEnd`, `…_sessionStatus`, `…_sessionTerminationReason`, `…_sessionTokenId`, `…_sessionTotalPrice`.
+
+### Review Focus (Schritt 1)
+
+1. **Abfrage des Ladevorgangs schlägt fehl**, die Abfrage der Wallbox aber nicht. Erwartet wird: Die Wallbox-Daten bleiben verfügbar, und `lastSession` behält den Wert des vorigen Polls. Test: `test_wallbox_coordinator_session_error_keeps_previous`.
+2. **Noch nie geladen** (`sessions: []`) oder eine Antwort, die kein Dict ist. Erwartet wird `lastSession = None` und für alle Session-Sensoren der Zustand `None`, ohne Absturz. Tests: `test_get_latest_session_empty_or_invalid`, `test_session_sensors_without_session`.
+3. **Laufender Ladevorgang** ohne `endDate` und ohne `terminationReason`. Erwartet wird für Ende und Grund `None`, während Energie und Dauer Werte haben. Test: `test_session_sensors_ongoing`.
+4. **Unbekannte Enum-Werte** aus neuerer Firmware. Erwartet wird `None`. Test: `test_session_enum_unknown_values`.
+5. **Seriennummer mit Sonderzeichen** in der Query. Erwartet wird, dass sie URL-kodiert wird. Test: `test_get_latest_session_query`.
+
+### Task 1.1: API-Methode und Abfrage im Coordinator
+
+**Files:**
+- Modify: `custom_components/integration_keba_rest_api/api.py`, `coordinator.py`
+- Modify: `tests/conftest.py` (Fixture `session_detail`, `mock_api.async_get_latest_session`)
+- Test: `tests/components/integration_keba_rest_api/test_api.py`, `test_coordinator.py`
+
+**Interfaces:**
+- Produces: `KebaRestIntegrationApiClient.async_get_latest_session(serial_number: str) -> dict | None`. Die Query wird mit `urllib.parse.urlencode` gebaut.
+- Produces: Das Detail-Dict jeder Wallbox im Coordinator bekommt den Schlüssel `"lastSession"` (`dict | None`).
+
+- [x] **Step 1: Failing Tests schreiben**
+  - `test_get_latest_session_query`: Die URL enthält `offset=0`, `limit=1`, `orderField=SESSION_START_DATE`, `orderDir=DESC` und `filters=SOCKET_SERIAL_NUMBER%3D12+3%2F4` (bei Seriennummer `12 3/4`). Rückgabe ist der erste Eintrag.
+  - `test_get_latest_session_empty_or_invalid`: `{"sessions": []}`, `{}`, `"x"` und `{"sessions": ["x"]}` ergeben `None`.
+  - `test_wallbox_coordinator_success` erweitern: Das Ergebnis enthält `lastSession == session_detail`.
+  - `test_wallbox_coordinator_session_error_keeps_previous`: Der erste Poll liefert eine Session, der zweite wirft `KebaRestIntegrationApiClientError`. Erwartet wird, dass `lastSession` gleich bleibt. Ohne vorige Daten ist es `None`.
+- [x] **Step 2: FAIL prüfen**
+- [x] **Step 3: Implementieren**
+- [x] **Step 4: PASS prüfen**
+- [x] **Step 5: Commit** `feat: fetch latest charging session per wallbox`
+
+### Task 1.2: Sensoren für den Ladevorgang
+
+**Files:**
+- Modify: `custom_components/integration_keba_rest_api/sensor.py`, `strings.json`, `translations/en.json`, `translations/de.json`
+- Test: `tests/components/integration_keba_rest_api/test_platforms.py`
+
+**Interfaces:**
+- Consumes: `wb["lastSession"]` aus Task 1.1.
+- Produces: `SESSION_STATUS_OPTIONS`, `TERMINATION_REASON_OPTIONS: list[str]` in `sensor.py`.
+
+- [x] **Step 1: Failing Tests schreiben**
+  - `test_session_sensor_values`: Aus `energyConsumed=12345678` wird 12345.678 Wh. Aus `duration=5400000` werden 5400 s. `startDate=1766390400000` ergibt `datetime(2025, 12, 22, 8, 0, tzinfo=UTC)`. `status="CLOSED"` ergibt `"closed"`, `terminationReason="UNPLUG_EV"` ergibt `"unplug_ev"`. `tokenId` wird übernommen, `totalPrice=3.7` ergibt 3.7 mit Einheit `hass.config.currency`.
+  - `test_session_energy_fallback_kwh`: Fehlt `energyConsumed`, ergibt `energyConsumedInKwh=1.5` den Wert 1500 Wh.
+  - `test_session_sensors_ongoing`, `test_session_sensors_without_session`, `test_session_enum_unknown_values` wie im Review Focus beschrieben.
+  - `test_platform_setup_and_dynamic_entities`: erwartete Sensoranzahl 21 → 29. `test_sensor_setup_without_system_coordinator`: 17 → 25.
+- [x] **Step 2: FAIL prüfen**
+- [x] **Step 3: Implementieren**, mit Übersetzungen für die Namen und die Enum-Zustände
+- [x] **Step 4: Vollständige Checks** (ruff, mypy, pytest mit Coverage über 95 % pro Modul)
+- [x] **Step 5:** README, `integration_mapping.md` und die Evidence in `quality_scale.yaml` aktualisieren
+- [x] **Step 6: Commit** `feat: add charging session sensors`
+- [x] **Step 7: Live-Prüfung** mit `./scripts/develop`, nur mitlesen. Bestätigt:
+  - `endDate - startDate` ist gleich `duration`. Beide Werte sind in ms.
+  - `energyConsumed` ist gleich `endingMeterValue - startingMeterValue`, also mWh.
+  - `energyConsumedInKwh` ist auf ganze kWh gerundet (20.0 statt 20.7558) und taugt deshalb nur als Fallback.
+  - Ohne konfigurierten Preis (`price: 0.0`) fehlt `totalPrice`, und die Kosten sind `unknown`.
+  - Der Filter `SOCKET_SERIAL_NUMBER%3D<sn>` wird korrekt ausgewertet.
 
 ## Schritt 2 (Skizze): PV-Status und Boost
 

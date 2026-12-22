@@ -37,9 +37,9 @@ def make_data(entry, client) -> None:
 
 
 async def test_wallbox_coordinator_success(
-    hass, mock_config_entry, mock_api, wallbox_detail
+    hass, mock_config_entry, mock_api, wallbox_detail, session_detail
 ):
-    """Test wallbox detail aggregation."""
+    """Test wallbox detail aggregation including the latest session."""
     mock_config_entry.add_to_hass(hass)
     make_data(mock_config_entry, mock_api)
     coordinator = KebaDataUpdateCoordinator(
@@ -48,7 +48,41 @@ async def test_wallbox_coordinator_success(
         name="keba",
         config_entry=mock_config_entry,
     )
-    assert await coordinator._async_update_data() == {"123456": wallbox_detail}
+    data = await coordinator._async_update_data()
+    assert data == {"123456": {**wallbox_detail, "lastSession": session_detail}}
+    mock_api.async_get_latest_session.assert_awaited_once_with("123456")
+
+
+async def test_wallbox_coordinator_session_error_keeps_previous(
+    hass, mock_config_entry, mock_api, session_detail
+):
+    """Test a failing session query keeps the previous session and the wallbox."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    mock_api.async_get_latest_session.side_effect = KebaRestIntegrationApiClientError(
+        "bad"
+    )
+    data = await coordinator._async_update_data()
+    assert data["123456"]["lastSession"] is None
+    assert data["123456"]["serialNumber"] == "123456"
+
+    mock_api.async_get_latest_session.side_effect = None
+    mock_api.async_get_latest_session.return_value = session_detail
+    coordinator.data = await coordinator._async_update_data()
+    assert coordinator.data["123456"]["lastSession"] == session_detail
+
+    mock_api.async_get_latest_session.side_effect = KebaRestIntegrationApiClientError(
+        "bad"
+    )
+    data = await coordinator._async_update_data()
+    assert data["123456"]["lastSession"] == session_detail
+    assert data["123456"]["serialNumber"] == "123456"
 
 
 async def test_wallbox_coordinator_auth_error(hass, mock_config_entry, mock_api):

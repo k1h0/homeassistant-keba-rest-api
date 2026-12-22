@@ -1,5 +1,6 @@
 """Tests for KEBA sensor, binary sensor, and button platforms."""
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -22,6 +23,8 @@ from custom_components.integration_keba_rest_api.entity import (
 )
 from custom_components.integration_keba_rest_api.sensor import (
     ERROR_CODE_OPTIONS,
+    SESSION_STATUS_OPTIONS,
+    TERMINATION_REASON_OPTIONS,
     KebaSystemInfoSensor,
     WallboxSensor,
     _definitions_for,
@@ -250,7 +253,7 @@ async def test_platform_setup_and_dynamic_entities(
     add_sensors = MagicMock()
     await async_setup_sensors(hass, mock_config_entry, add_sensors)
     entities = add_sensors.call_args.args[0]
-    assert len(entities) == 21
+    assert len(entities) == 29
     system_entities = [
         entity for entity in entities if isinstance(entity, KebaSystemInfoSensor)
     ]
@@ -295,7 +298,7 @@ async def test_sensor_setup_without_system_coordinator(
 
     await async_setup_sensors(hass, mock_config_entry, add_entities)
 
-    assert len(add_entities.call_args.args[0]) == 17
+    assert len(add_entities.call_args.args[0]) == 25
 
 
 async def test_update_platform_setup(hass, mock_config_entry) -> None:
@@ -460,3 +463,153 @@ def test_new_binary_sensors(
     assert sensor.unique_id == f"wallbox_123456_{key}"
     wallbox_detail[key] = not expected
     assert sensor.is_on is (not expected)
+
+
+SESSION_KEYS = (
+    "sessionEnergy",
+    "sessionDuration",
+    "sessionStart",
+    "sessionEnd",
+    "sessionStatus",
+    "sessionTerminationReason",
+    "sessionTokenId",
+    "sessionTotalPrice",
+)
+
+
+def make_session_coordinator(hass, mock_config_entry, wallbox_detail, session):
+    """Create a coordinator whose wallbox carries the given latest session."""
+    return make_coordinator(
+        hass, mock_config_entry, {**wallbox_detail, "lastSession": session}
+    )
+
+
+def test_session_sensor_values(
+    hass, mock_config_entry, wallbox_detail, session_detail
+) -> None:
+    """Test session values are scaled per the v2Session schema."""
+    coordinator = make_session_coordinator(
+        hass, mock_config_entry, wallbox_detail, session_detail
+    )
+    expected = {
+        "sessionEnergy": pytest.approx(12345.678),
+        "sessionDuration": pytest.approx(5400),
+        "sessionStart": datetime(2025, 12, 22, 8, 0, tzinfo=UTC),
+        "sessionEnd": datetime(2025, 12, 22, 9, 30, tzinfo=UTC),
+        "sessionStatus": "closed",
+        "sessionTerminationReason": "unplug_ev",
+        "sessionTokenId": "04A1B2C3",
+        "sessionTotalPrice": pytest.approx(3.7),
+    }
+    for key, value in expected.items():
+        sensor = WallboxSensor(coordinator, "123456", key, key)
+        assert sensor.native_value == value, key
+        assert sensor.unique_id == f"wallbox_123456_{key}"
+        assert sensor.translation_key is not None
+        assert "_attr_name" not in vars(sensor)
+
+    energy = WallboxSensor(coordinator, "123456", "sessionEnergy", "")
+    assert energy.device_class == "energy"
+    assert energy.native_unit_of_measurement == "Wh"
+    assert energy.state_class == "total_increasing"
+    duration = WallboxSensor(coordinator, "123456", "sessionDuration", "")
+    assert duration.device_class == "duration"
+    assert duration.native_unit_of_measurement == "s"
+    assert duration.suggested_unit_of_measurement == "h"
+    start = WallboxSensor(coordinator, "123456", "sessionStart", "")
+    assert start.device_class == "timestamp"
+    status = WallboxSensor(coordinator, "123456", "sessionStatus", "")
+    assert status.options == SESSION_STATUS_OPTIONS
+    assert status.options == ["initiated", "pwm_charging", "blocked", "closed"]
+    reason = WallboxSensor(coordinator, "123456", "sessionTerminationReason", "")
+    assert reason.options == TERMINATION_REASON_OPTIONS
+    assert len(TERMINATION_REASON_OPTIONS) == 16
+    price = WallboxSensor(coordinator, "123456", "sessionTotalPrice", "")
+    assert price.device_class == "monetary"
+    assert price.native_unit_of_measurement == hass.config.currency
+
+
+def test_session_energy_fallback_kwh(
+    hass, mock_config_entry, wallbox_detail, session_detail
+) -> None:
+    """Test energyConsumedInKwh is used when energyConsumed is missing."""
+    del session_detail["energyConsumed"]
+    session_detail["energyConsumedInKwh"] = 1.5
+    coordinator = make_session_coordinator(
+        hass, mock_config_entry, wallbox_detail, session_detail
+    )
+    sensor = WallboxSensor(coordinator, "123456", "sessionEnergy", "")
+    assert sensor.native_value == pytest.approx(1500)
+    del session_detail["energyConsumedInKwh"]
+    assert sensor.native_value is None
+
+
+def test_session_sensors_ongoing(
+    hass, mock_config_entry, wallbox_detail, session_detail
+) -> None:
+    """Test an ongoing session has no end date or termination reason yet."""
+    session_detail.update(status="PWM_CHARGING", endDate=None, endingMeterValue=None)
+    del session_detail["terminationReason"]
+    coordinator = make_session_coordinator(
+        hass, mock_config_entry, wallbox_detail, session_detail
+    )
+    values = {
+        key: WallboxSensor(coordinator, "123456", key, key).native_value
+        for key in SESSION_KEYS
+    }
+    assert values["sessionEnd"] is None
+    assert values["sessionTerminationReason"] is None
+    assert values["sessionStatus"] == "pwm_charging"
+    assert values["sessionEnergy"] == pytest.approx(12345.678)
+    assert values["sessionDuration"] == pytest.approx(5400)
+
+
+@pytest.mark.parametrize("session", [None, {}, "bad"])
+def test_session_sensors_without_session(
+    hass, mock_config_entry, wallbox_detail, session
+) -> None:
+    """Test wallboxes without a (valid) session report unknown values."""
+    coordinator = make_session_coordinator(
+        hass, mock_config_entry, wallbox_detail, session
+    )
+    for key in SESSION_KEYS:
+        assert WallboxSensor(coordinator, "123456", key, key).native_value is None
+    plain = make_coordinator(hass, mock_config_entry, wallbox_detail)
+    assert WallboxSensor(plain, "123456", "sessionStart", "").native_value is None
+
+
+def test_session_enum_unknown_values(
+    hass, mock_config_entry, wallbox_detail, session_detail
+) -> None:
+    """Test unknown enum values and invalid numbers yield unknown states."""
+    session_detail.update(
+        status="SOMETHING_NEW",
+        terminationReason="SOMETHING_NEW",
+        startDate="bad",
+        duration="bad",
+        totalPrice="bad",
+        tokenId=None,
+    )
+    coordinator = make_session_coordinator(
+        hass, mock_config_entry, wallbox_detail, session_detail
+    )
+    for key in (
+        "sessionStatus",
+        "sessionTerminationReason",
+        "sessionStart",
+        "sessionDuration",
+        "sessionTotalPrice",
+        "sessionTokenId",
+    ):
+        assert WallboxSensor(coordinator, "123456", key, key).native_value is None
+
+
+def test_session_timestamp_out_of_range(
+    hass, mock_config_entry, wallbox_detail, session_detail
+) -> None:
+    """Test absurd timestamps do not raise but yield unknown values."""
+    session_detail["endDate"] = 10**20
+    coordinator = make_session_coordinator(
+        hass, mock_config_entry, wallbox_detail, session_detail
+    )
+    assert WallboxSensor(coordinator, "123456", "sessionEnd", "").native_value is None

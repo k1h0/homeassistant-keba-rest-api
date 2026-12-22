@@ -87,6 +87,12 @@ Each wallbox device provides:
   only gets L1.
 - **Voltage L1–L3** and **Power factor** sensors. These are disabled by
   default; enable them in the entity settings if you need them.
+- Sensors for the current or most recent charging session: **Session energy**,
+  **Session duration**, **Session start**, **Session end**, **Session status**,
+  **Session end reason**, **Session token** (the RFID token that authorized
+  it), and **Session cost**. While a session is running, end and end reason
+  are empty and the cost is an estimate. The cost uses the currency configured
+  in Home Assistant, because the wallbox only reports a number.
 - Binary sensors for **Vehicle plugged in**, **Charging session active**, and
   **Reserved**, plus the diagnostic binary sensors **Authorization required**
   and **Cable permanently locked**.

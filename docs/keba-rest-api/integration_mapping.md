@@ -83,6 +83,17 @@ The wallbox detail object is the primary source for entities.
 | `authorizationEnabled` | Diagnostic binary sensor | Missing values are treated as false |
 | `permanentlyLocked` | Diagnostic binary sensor | No `lock` device class, because Home Assistant reads `on` as unlocked |
 | `reserved` | Binary sensor | Missing values are treated as false |
+| `lastSession` (from `GET /v2/sessions`, see below) | Session sensors | Added by the coordinator to each wallbox detail; `None` if the wallbox has no session; kept from the previous poll if the session query fails |
+| `lastSession.energyConsumed` | Session energy sensor | API unit is mWh; scaled by `0.001` to Wh. Falls back to `energyConsumedInKwh` × 1000, which the wallbox rounds to whole kWh |
+| `lastSession.duration` | Session duration sensor | API unit is ms; scaled by `0.001` to s |
+| `lastSession.startDate`, `lastSession.endDate` | Session start and end timestamp sensors | Timestamps in ms since epoch (UTC); `endDate` is empty while the session runs |
+| `lastSession.status` | Session status enum sensor | Enum is defined by `v2SessionStatus` |
+| `lastSession.terminationReason` | Session end reason enum sensor | Enum is defined by `v2TerminationReason`; empty while the session runs |
+| `lastSession.tokenId` | Session token sensor | RFID token that authorized the session |
+| `lastSession.totalPrice` | Session cost sensor | No currency in the API; the Home Assistant currency is used. Estimated while the session runs; missing when no price per kWh is configured |
+
+The latest session is queried once per wallbox and poll with
+`GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE&orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<serialNumber>`.
 
 Confirm units in the generated OpenAPI schemas before adding a new sensor.
 Do not infer a unit from a field name alone.
