@@ -378,3 +378,75 @@ async def test_wallbox_coordinator_pv_status_error(hass, mock_config_entry, mock
     data = await coordinator._async_update_data()
     assert "123456" in data
     assert coordinator.pv_status is None
+
+
+async def test_wallbox_coordinator_max_current_profile(
+    hass, mock_config_entry, mock_api
+):
+    """Test the max current profile is stored next to the wallbox data."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert coordinator.max_current_profile is None
+    data = await coordinator._async_update_data()
+    assert set(data) == {"123456"}
+    assert coordinator.max_current_profile["items"][0]["maxCurrentOffered"] == 16000
+
+
+async def test_wallbox_coordinator_max_current_profile_error(
+    hass, mock_config_entry, mock_api
+):
+    """Test a missing profile (404) does not fail the wallbox update."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    await coordinator._async_update_data()
+    mock_api.async_get_max_current_profile.side_effect = (
+        KebaRestIntegrationApiClientError("404")
+    )
+    data = await coordinator._async_update_data()
+    assert "123456" in data
+    assert coordinator.max_current_profile is None
+
+
+async def test_wallbox_coordinator_ocpp(hass, mock_config_entry, mock_api):
+    """Test OCPP status and config are stored and reset to None on errors."""
+    mock_config_entry.add_to_hass(hass)
+    make_data(mock_config_entry, mock_api)
+    coordinator = KebaDataUpdateCoordinator(
+        hass=hass,
+        logger=MagicMock(),
+        name="keba",
+        config_entry=mock_config_entry,
+    )
+    assert coordinator.ocpp_status is None
+    assert coordinator.ocpp_config is None
+    await coordinator._async_update_data()
+    assert coordinator.ocpp_status == "STOPPED"
+    assert coordinator.ocpp_host_status == {"status": "STOPPED", "lastHearbeat": 0}
+    assert coordinator.ocpp_config == {"ocpp_version": "OCPP_16_JSON"}
+
+    coordinator.ocpp_host_status = {"status": 1}
+    assert coordinator.ocpp_status is None
+
+    mock_api.async_get_ocpp_status.side_effect = KebaRestIntegrationApiClientError(
+        "500"
+    )
+    mock_api.async_get_ocpp_config.side_effect = KebaRestIntegrationApiClientError(
+        "500"
+    )
+    data = await coordinator._async_update_data()
+    assert "123456" in data
+    assert coordinator.ocpp_status is None
+    assert coordinator.ocpp_host_status is None
+    assert coordinator.ocpp_config is None

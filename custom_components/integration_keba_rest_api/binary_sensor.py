@@ -52,6 +52,22 @@ BINARY_SENSOR_DEFINITIONS: dict[str, BinarySensorEntityDescription] = {
 }
 
 
+_OCPP_BACKEND_STATES = ("ONLINE", "OFFLINE", "PENDING")
+OCPP_BINARY_SENSOR_DEFINITIONS: dict[str, BinarySensorEntityDescription] = {
+    "ocpp_backend_configured": BinarySensorEntityDescription(
+        key="ocpp_backend_configured",
+        translation_key="ocpp_backend_configured",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "ocpp_connected": BinarySensorEntityDescription(
+        key="ocpp_connected",
+        translation_key="ocpp_connected",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+}
+
+
 async def async_setup_entry(
     hass: HomeAssistant,  # noqa: ARG001 Unused function argument: `hass`
     entry: KebaRestIntegrationConfigEntry,
@@ -67,7 +83,15 @@ async def async_setup_entry(
         for descr in BINARY_SENSOR_DEFINITIONS.values()
     ]
 
-    async_add_entities(entities)
+    async_add_entities(
+        [
+            *entities,
+            *(
+                KebaOcppBinarySensor(coordinator, key)
+                for key in OCPP_BINARY_SENSOR_DEFINITIONS
+            ),
+        ]
+    )
 
     # Listen for new wallboxes and add binary sensors dynamically
     known = set(coordinator.data)
@@ -130,3 +154,24 @@ class WallboxBinarySensor(KebaRestIntegrationEntity, BinarySensorEntity):
             if value is not None:
                 attrs[key] = value
         return attrs
+
+
+class KebaOcppBinarySensor(KebaRestIntegrationEntity, BinarySensorEntity):
+    """OCPP backend existence and connection state on the KEBA System device."""
+
+    def __init__(self, coordinator: KebaDataUpdateCoordinator, key: str) -> None:
+        """Initialize an OCPP binary sensor for the given key."""
+        super().__init__(coordinator)
+        self.key = key
+        self.entity_description = OCPP_BINARY_SENSOR_DEFINITIONS[key]
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{key}"
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return True if a backend is configured, or connected, respectively."""
+        status = self.coordinator.ocpp_status
+        if not isinstance(status, str):
+            return None
+        if self.key == "ocpp_connected":
+            return status == "ONLINE"
+        return status in _OCPP_BACKEND_STATES

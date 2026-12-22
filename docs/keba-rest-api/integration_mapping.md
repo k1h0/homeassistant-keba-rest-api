@@ -94,6 +94,10 @@ The wallbox detail object is the primary source for entities.
 
 | `coordinator.pv_status.pvStatus` (from `GET /v2/configs/lmgmt/pvstatus`) | PV charging status enum sensor on the KEBA System device | Enum `PVStatus` without the `PV_` prefix; kept outside `data`, `None` if the query fails |
 | `coordinator.pv_status.timeLeftSec` | PV time left duration sensor on the KEBA System device | API unit is s |
+| `coordinator.max_current_profile.items[].maxCurrentOffered` (from `GET /v2/profiles/chargepointmaxprofilezero`) | Max charging current number on the KEBA System device | API unit is mA; shows the item valid now (weekday and `startTime`–`stopTime` in Home Assistant's time zone); `None` on `404`, which the client treats as "no profile" instead of an error |
+| `coordinator.ocpp_host_status.status` (from `GET /v2/configs/ocpp/status`) | OCPP status enum sensor, OCPP backend configured and connected binary sensors on the KEBA System device | `ONLINE`/`OFFLINE`/`PENDING` mean a backend is configured; only `STOPPED` allows current limit writes |
+| `coordinator.ocpp_host_status.lastHearbeat` | Last OCPP heartbeat timestamp sensor | API unit is ms (field name is misspelled in the API); `0` means none |
+| `coordinator.ocpp_config` (from `GET /v2/configs/ocpp`) | OCPP version, backend address (`address:port`), charge point ID and security profile sensors | Only these keys are kept by the client; secrets such as `ocpp_central_system_authorization_key` and `ocpp_default_token_id` are dropped |
 
 The latest session is queried once per wallbox and poll with
 `GET /v2/sessions?offset=0&limit=1&orderField=SESSION_START_DATE&orderDir=DESC&filters=SOCKET_SERIAL_NUMBER=<serialNumber>`.
@@ -118,6 +122,17 @@ Assistant device target to an integration entry and wallbox serial number.
   number of phases in use (`phaseUsed` is the phase rotation).
 - The **Unlock cable** button calls `POST /v2/wallboxes/{serialNumber}/unlock`.
 - The `*-sync` start/stop variants are not used: they block for up to 60 s.
+- The **Max charging current** number calls
+  `POST /v2/profiles/chargepointmaxprofilezero` with one item
+  `00:00:00`–`24:00:00` on all seven days and `maxCurrentOffered` in mA, without
+  `numberOfPhases`. The **Clear current limit** button calls
+  `DELETE /v2/profiles/{name}` with the profile's name, and sends nothing if
+  there is no profile.
+- OCPP always takes priority. Both write paths are refused without a request
+  when the OCPP status is not `STOPPED` or unknown, when the profile has an
+  `ocppId`, or when it is not exactly one all-day, all-week item. The profile has
+  stack level 0, so OCPP profiles with a higher stack level and
+  `CHARGE_POINT_EXTERNAL_CONSTRAINTS` still limit further.
 - `integration_keba_rest_api.start_boost` calls `POST /v2/configs/lmgmt/boost`
   with `{"duration": <seconds>}`; `integration_keba_rest_api.stop_boost` and the
   **Stop boost** button call `DELETE /v2/configs/lmgmt/boost`. Both are

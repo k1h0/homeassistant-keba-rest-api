@@ -8,6 +8,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
 
 from .api import KebaRestIntegrationApiClientError
+from .current_limit import write_block_reason
 from .entity import KebaRestIntegrationEntity, wallbox_device_info
 
 PARALLEL_UPDATES = 1
@@ -28,9 +29,9 @@ async def async_setup_entry(
     """Set up button entities for each discovered wallbox."""
     coordinator = entry.runtime_data.coordinator
 
-    entities: list[WallboxActionButton | KebaBoostButton] = [
-        KebaBoostButton(coordinator)
-    ]
+    entities: list[
+        WallboxActionButton | KebaBoostButton | KebaClearCurrentLimitButton
+    ] = [KebaBoostButton(coordinator), KebaClearCurrentLimitButton(coordinator)]
     for serial in coordinator.data:
         entities.append(WallboxActionButton(coordinator, serial, action="fetch_data"))
         entities.append(WallboxActionButton(coordinator, serial, action="start"))
@@ -146,4 +147,37 @@ class KebaBoostButton(KebaRestIntegrationEntity, ButtonEntity):
         except KebaRestIntegrationApiClientError as exc:
             msg = f"Unable to stop the boost: {exc}"
             raise HomeAssistantError(msg) from exc
+        await self.coordinator.async_request_refresh()
+
+
+class KebaClearCurrentLimitButton(KebaRestIntegrationEntity, ButtonEntity):
+    """Remove the station max current profile; on the KEBA System device."""
+
+    _attr_translation_key = "clear_current_limit"
+    _attr_icon = "mdi:current-ac"
+
+    def __init__(self, coordinator: KebaDataUpdateCoordinator) -> None:
+        """Initialize the clear current limit button."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"{coordinator.config_entry.entry_id}_clear_current_limit_button"
+        )
+
+    async def async_press(self) -> None:
+        """Delete the profile unless OCPP takes priority, then refresh."""
+        profile = self.coordinator.max_current_profile
+        reason = write_block_reason(profile, self.coordinator.ocpp_status)
+        if reason is not None:
+            raise HomeAssistantError(reason)
+        if profile is not None:
+            name = profile.get("name")
+            if not isinstance(name, str) or not name:
+                msg = "Unable to clear the current limit: the profile has no name."
+                raise HomeAssistantError(msg)
+            client = self.coordinator.config_entry.runtime_data.client
+            try:
+                await client.async_delete_profile(name)
+            except KebaRestIntegrationApiClientError as exc:
+                msg = f"Unable to clear the current limit: {exc}"
+                raise HomeAssistantError(msg) from exc
         await self.coordinator.async_request_refresh()

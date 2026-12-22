@@ -500,3 +500,162 @@ async def test_charging_actions_rejected_raise(method, args) -> None:
     )
     with pytest.raises(KebaRestIntegrationApiClientError, match="Charging in"):
         await getattr(client, method)(*args)
+
+
+async def test_get_max_current_profile() -> None:
+    """Test the station max current profile path and payload pass-through."""
+    client, _session = make_client()
+    payload = {"name": "CPMP0", "items": []}
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_max_current_profile() == payload
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    assert kwargs["url"] == (
+        "https://wallbox.example/v2/profiles/chargepointmaxprofilezero"
+    )
+
+
+@pytest.mark.parametrize("payload", [None, "x", [1]])
+async def test_get_max_current_profile_invalid(payload) -> None:
+    """Test a non-dict profile payload yields None."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_max_current_profile() is None
+
+
+async def test_set_max_current_payload() -> None:
+    """Test setting the limit writes one all-day, all-week item in mA."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"name": "CPMP0"})
+    await client.async_set_max_current(10)
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "post"
+    assert kwargs["url"] == (
+        "https://wallbox.example/v2/profiles/chargepointmaxprofilezero"
+    )
+    assert kwargs["data"] == {
+        "profileItems": [
+            {
+                "startTime": "00:00:00",
+                "stopTime": "24:00:00",
+                "maxCurrentOffered": 10000,
+                "daysOfWeek": [
+                    "MONDAY",
+                    "TUESDAY",
+                    "WEDNESDAY",
+                    "THURSDAY",
+                    "FRIDAY",
+                    "SATURDAY",
+                    "SUNDAY",
+                ],
+            }
+        ]
+    }
+
+
+async def test_delete_profile_request() -> None:
+    """Test deleting a profile URL-encodes its name."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value={"acceptStatus": "ACCEPTED"})
+    await client.async_delete_profile("My Profile/1")
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "delete"
+    assert kwargs["url"] == "https://wallbox.example/v2/profiles/My%20Profile%2F1"
+
+
+@pytest.mark.parametrize(
+    ("method", "args"),
+    [("async_set_max_current", (10,)), ("async_delete_profile", ("CPMP0",))],
+)
+async def test_profile_writes_rejected_raise(method, args) -> None:
+    """Test a not accepted response message is raised for profile writes."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        return_value={"acceptStatus": "REJECTED", "msg": "Invalid profile"}
+    )
+    with pytest.raises(KebaRestIntegrationApiClientError, match="Invalid profile"):
+        await getattr(client, method)(*args)
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (
+            {"status": "STOPPED", "lastHearbeat": 0},
+            {"status": "STOPPED", "lastHearbeat": 0},
+        ),
+        ({"status": "ONLINE"}, {"status": "ONLINE"}),
+        ("x", None),
+        (None, None),
+    ],
+)
+async def test_get_ocpp_status(payload, expected) -> None:
+    """Test the OCPP host status path and payload pass-through."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_ocpp_status() == expected
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    assert kwargs["url"] == "https://wallbox.example/v2/configs/ocpp/status"
+
+
+async def test_get_ocpp_config_allowlist() -> None:
+    """Test only non-secret OCPP config keys leave the client."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(
+        return_value={
+            "configs": [
+                {"key": "ocpp_version", "value": "OCPP_16_JSON"},
+                {"key": "ocpp_charge_point_id", "value": "CP1"},
+                {"key": "ocpp_central_system_address", "value": "cs.example"},
+                {"key": "ocpp_central_system_port", "value": 443},
+                {"key": "ocpp_security_profile", "value": "2"},
+                {"key": "ocpp_central_system_authorization_key", "value": "s3cr3t"},
+                {"key": "ocpp_default_token_id", "value": "TOKEN"},
+                {"key": "ocpp_central_system_url", "value": "wss://u:p@cs"},
+                {"value": "no key"},
+                "x",
+            ]
+        }
+    )
+    assert await client.async_get_ocpp_config() == {
+        "ocpp_version": "OCPP_16_JSON",
+        "ocpp_charge_point_id": "CP1",
+        "ocpp_central_system_address": "cs.example",
+        "ocpp_central_system_port": 443,
+        "ocpp_security_profile": "2",
+    }
+    kwargs = client._api_wrapper.await_args.kwargs
+    assert kwargs["method"] == "get"
+    assert kwargs["url"] == "https://wallbox.example/v2/configs/ocpp"
+
+
+@pytest.mark.parametrize("payload", [None, "x", {}, {"configs": "x"}])
+async def test_get_ocpp_config_invalid(payload) -> None:
+    """Test an invalid OCPP config payload yields an empty dict."""
+    client, _session = make_client()
+    client._api_wrapper = AsyncMock(return_value=payload)
+    assert await client.async_get_ocpp_config() == {}
+
+
+async def test_get_max_current_profile_not_found() -> None:
+    """Test HTTP 404 means no profile exists and yields None without error."""
+    client, session = make_client()
+    response = MagicMock(status=404)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=404
+    )
+    session.request = AsyncMock(return_value=response)
+    assert await client.async_get_max_current_profile() is None
+
+
+async def test_get_max_current_profile_other_http_error() -> None:
+    """Test other HTTP errors of the profile query are still raised."""
+    client, session = make_client()
+    response = MagicMock(status=500)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(
+        MagicMock(), (), status=500
+    )
+    session.request = AsyncMock(return_value=response)
+    with pytest.raises(KebaRestIntegrationApiClientCommunicationError):
+        await client.async_get_max_current_profile()
