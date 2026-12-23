@@ -13,5 +13,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/k1h0/homeassistant-keba-rest-api/issues",
   "quality_scale": "silver",
-  "version": "0.1.0"
+  "version": "1.0.0"
 }
