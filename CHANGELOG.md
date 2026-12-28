@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Requires Home Assistant 2026.12.3 or newer.
+
 ## 1.0.0 – 2026-12-23
 
 **Your KEBA wallbox, fully at home in Home Assistant.** ⚡
