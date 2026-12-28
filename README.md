@@ -22,7 +22,7 @@ supported by KEBA, and the project has no affiliation with KEBA.
 
 ## Requirements and supported devices
 
-- Home Assistant 2026.12.2 or newer.
+- Home Assistant 2026.12.3 or newer.
 - A KEBA wallbox reachable by Home Assistant at
   `https://<wallbox-host-or-ip>:8443`.
 - The wallbox API URL, username, and password for setup.
