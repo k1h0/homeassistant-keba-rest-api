@@ -48,7 +48,9 @@ repository is not yet in the catalog.
 
 ### Manual installation
 
-1. Download or clone this repository.
+1. Download the source code of the
+   [latest release](https://github.com/k1h0/homeassistant-keba-rest-api/releases/latest)
+   and extract it. The `main` branch can contain unreleased changes.
 2. Copy `custom_components/integration_keba_rest_api` to
    `<config>/custom_components/integration_keba_rest_api`.
 3. Restart Home Assistant.
