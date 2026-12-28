@@ -8,7 +8,7 @@ rules:
     comment: "Evidence: async_setup_entry sets the wallbox coordinator to a fixed 60-second interval for timely status updates without excessive polling; the options flow has no polling field. test_init.py verifies this interval and the separate hourly update interval."
   brands:
     status: done
-    comment: "Evidence: custom integrations now ship assets in their own brand/ folder (Home Assistant Brands README); icon.png is a 256x256 PNG and logo.png is a landscape PNG with a 256-pixel shortest side, meeting the image specifications. hacs.json requires Home Assistant 2026.12.2."
+    comment: "Evidence: custom integrations now ship assets in their own brand/ folder (Home Assistant Brands README); icon.png is a 256x256 PNG and logo.png is a landscape PNG with a 256-pixel shortest side, meeting the image specifications. hacs.json requires Home Assistant 2026.12.3."
   common-modules:
     status: done
     comment: "Evidence: KebaDataUpdateCoordinator/KebaUpdateCoordinator are in coordinator.py and KebaRestIntegrationEntity is in entity.py."

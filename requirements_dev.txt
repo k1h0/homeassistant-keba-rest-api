@@ -1,6 +1,6 @@
 -r requirements_lint.txt
 colorlog==6.12.0
-homeassistant==2026.12.2
+homeassistant==2026.12.3
 mypy==2.5.0
 pytest==9.2.0
 pytest-asyncio==1.5.0
