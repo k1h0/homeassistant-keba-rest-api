@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Requires Home Assistant 2026.12.3 or newer.
+- Simpler setup: enter just the address or IP of your wallbox. Protocol and port
+  are optional and default to `https` and `8443`, which you can change in the
+  expert settings. Connection errors now show the address that was used.
 
 ## 1.0.0 – 2026-12-23
 
