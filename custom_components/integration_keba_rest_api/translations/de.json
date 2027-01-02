@@ -3,16 +3,30 @@
         "step": {
             "user": {
                 "title": "KEBA-Wallbox einrichten",
-                "description": "Geben Sie die Verbindungsdaten fuer Ihre KEBA-Wallbox ein.",
+                "description": "Geben Sie die Verbindungsdaten für Ihre KEBA-Wallbox ein.",
                 "data": {
-                    "url": "URL",
-                    "username": "Username",
-                    "password": "Password"
+                    "host": "Adresse oder IP",
+                    "username": "Benutzername",
+                    "password": "Passwort"
                 },
                 "data_description": {
-                    "url": "Basis-URL der KEBA-Wallbox inklusive Protokoll und Port.",
-                    "username": "Benutzername fuer die Anmeldung an der Wallbox.",
-                    "password": "Passwort fuer die Anmeldung an der Wallbox."
+                    "host": "Zum Beispiel 192.168.1.50 oder wallbox.local. Protokoll und Port sind optional, zum Beispiel `{example_url}`.",
+                    "username": "Benutzername für die Anmeldung an der Wallbox.",
+                    "password": "Passwort für die Anmeldung an der Wallbox."
+                },
+                "sections": {
+                    "expert_settings": {
+                        "name": "Experteneinstellungen",
+                        "description": "Gelten nur, wenn Protokoll oder Port nicht schon in der Adresse stehen.",
+                        "data": {
+                            "protocol": "Standardprotokoll",
+                            "port": "Standardport"
+                        },
+                        "data_description": {
+                            "protocol": "Protokoll, wenn die Adresse kein Protokoll enthält.",
+                            "port": "Port, wenn die Adresse keinen Port enthält."
+                        }
+                    }
                 }
             },
             "reauth_confirm": {
@@ -28,7 +42,8 @@
         },
         "error": {
             "auth": "Der Benutzername oder das Passwort ist falsch.",
-            "connection": "Verbindung zur Wallbox nicht moeglich.",
+            "connection": "Verbindung zur Wallbox unter {url} nicht möglich.",
+            "invalid_host": "Geben Sie einen gültigen Hostnamen oder eine IP-Adresse ein, optional mit http oder https als Protokoll und mit Port, aber ohne Pfad.",
             "no_serial_number": "Die Seriennummer des Geraets, das diese API bereitstellt, konnte nicht abgerufen werden.",
             "unknown": "Ein unbekannter Fehler ist aufgetreten."
         },

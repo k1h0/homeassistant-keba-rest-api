@@ -17,7 +17,7 @@ rules:
     comment: "Evidence: manifest.json enables config_flow, config_flow.py implements user/options/reauth setup, and strings.json provides data/data_description for every setup and options field plus complete reauth translations."
   config-flow-test-coverage:
     status: done
-    comment: "Evidence: test_config_flow.py covers happy setup, unique ID, all user-flow errors and recovery, duplicate entries, reauth success/error recovery, and options."
+    comment: "Evidence: test_config_flow.py covers happy setup, address parsing and expert settings, unique ID, all user-flow errors and recovery, duplicate entries, reauth success/error recovery, and options."
   dependency-transparency:
     status: exempt
     comment: "Exemption evidence: manifest.json declares no requirements/package dependency; api.py uses Home Assistant-provided aiohttp."
@@ -73,7 +73,7 @@ rules:
     comment: "Evidence: README.md documents the options-flow entry Charging action confirmation timeout, including its purpose, 5-600 second range, and 60-second default; config_flow.py exposes the same option."
   docs-installation-parameters:
     status: done
-    comment: "Evidence: README.md setup steps document URL, username, and password; config_flow.py defines the same three required fields."
+    comment: "Evidence: README.md setup steps document address, username, password, and the expert settings for default protocol and port; config_flow.py defines the same fields."
   entity-unavailable:
     status: done
     comment: "Evidence: sensor/binary/button/update entities derive from CoordinatorEntity or KebaRestIntegrationEntity, so coordinator last_update_success availability is inherited."

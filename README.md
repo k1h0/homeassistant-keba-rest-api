@@ -23,9 +23,9 @@ supported by KEBA, and the project has no affiliation with KEBA.
 ## Requirements and supported devices
 
 - Home Assistant 2026.12.3 or newer.
-- A KEBA wallbox reachable by Home Assistant at
+- A KEBA wallbox reachable by Home Assistant, by default at
   `https://<wallbox-host-or-ip>:8443`.
-- The wallbox API URL, username, and password for setup.
+- The wallbox address, username, and password for setup.
 
 The integration supports KEBA wallboxes that expose the required REST API.
 Firmware update availability depends on KEBA portal support and the update
@@ -60,11 +60,21 @@ repository is not yet in the catalog.
 1. In Home Assistant, go to **Settings > Devices & services** and select
    **Add integration**.
 2. Search for **Keba Rest-API Integration**.
-3. Enter the wallbox API URL, username, and password:
-   - URL: `https://<wallbox-host-or-ip>:8443`
-   - Username
-   - Password
-4. Complete setup.
+3. Enter the connection details:
+   - **Address or IP:** The hostname or IP address of the wallbox, for example
+     `192.168.1.50`. You can find it in your router. You can add the protocol
+     and port, for example `https://192.168.1.50:8443`.
+   - **Username:** The username you use to sign in to the wallbox.
+   - **Password:** The password you use to sign in to the wallbox.
+4. Only if your wallbox does not use the defaults, open **Expert settings**:
+   - **Default protocol:** `https` (default) or `http`. Used if the address
+     does not contain a protocol.
+   - **Default port:** `8443` by default. Used if the address does not contain
+     a port, also for `http`.
+5. Complete setup.
+
+A protocol or port in the address always takes priority over the expert
+settings.
 
 For reference, the wallbox API documentation is available at
 `https://<wallbox-host-or-ip>:8443/docs`.
@@ -174,9 +184,9 @@ action. The value can be set from 5 to 600 seconds; the default is 60 seconds.
 
 ## Troubleshooting
 
-- **Cannot connect:** Check that Home Assistant can reach the wallbox at
-  `https://<wallbox-host-or-ip>:8443`.
-- **Authentication fails:** Check the URL, username, and password. If
+- **Cannot connect:** The error message shows the address that was used. Check
+  its protocol and port, and that Home Assistant can reach the wallbox there.
+- **Authentication fails:** Check the address, username, and password. If
   credentials have expired, use the integration's reauthentication flow.
 - **Certificate error:** For a self-signed certificate, the client retries
   once without SSL verification. Check the Home Assistant logs if the
